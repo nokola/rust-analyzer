@@ -1,8 +1,9 @@
 [package]
-name = "hir-ide"
-version = "0.0.0"
-repository.workspace = true
-description = "The final bits of analysis; Display, extra diagnostics, and tests."
+name = "rinko-rust-analyzer-hir-ide"
+version = "0.373.0"
+repository = "https://github.com/nokola/rust-analyzer"
+readme = "../../RINKO.md"
+description = "The final bits of analysis; Display, extra diagnostics, and tests. Of a fork for Rinko, not from rust-analyzer's team."
 
 authors.workspace = true
 edition.workspace = true
@@ -10,6 +11,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [lib]
+name = "ra_ap_hir_ide"
 doctest = false
 
 [dependencies]

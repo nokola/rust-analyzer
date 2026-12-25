@@ -1,8 +1,9 @@
 [package]
-name = "load-cargo"
-version = "0.0.0"
-repository.workspace = true
-description = "Loads a Cargo project into a static instance of rust-analyzer for analysis."
+name = "rinko-rust-analyzer-load-cargo"
+version = "0.373.0"
+repository = "https://github.com/nokola/rust-analyzer"
+readme = "../../RINKO.md"
+description = "Loads a Cargo project into a static instance of rust-analyzer for analysis. Of a fork for Rinko, not from rust-analyzer's team."
 
 rust-version.workspace = true
 edition.workspace = true
@@ -10,6 +11,9 @@ license.workspace = true
 authors.workspace = true
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "ra_ap_load_cargo"
 
 [dependencies]
 anyhow.workspace = true
