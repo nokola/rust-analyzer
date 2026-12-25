@@ -1,6 +1,6 @@
 [package]
 name = "rinko-rust-analyzer-hir-expand"
-version = "0.373.1"
+version = "0.373.2"
 repository = "https://github.com/nokola/rust-analyzer"
 readme = "../../RINKO.md"
 description = "Macro expansion for rust-analyzer. Of a fork for Rinko, not from rust-analyzer's team."

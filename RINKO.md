@@ -1,10 +1,10 @@
 # rust-analyzer's crates, for Rinko
 
-[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has thirteen changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
+[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has sixteen changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
 
 ## What is different
 
-One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (10), one in `hir-expand` (11), and the others in `hir-ty`:
+One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (10), two in `hir-expand` (11 and 16), and the others in `hir-ty`:
 
 1. **A query uses only solver answers it asked for itself.** Else it isn't made again when an edit changes an answer that another query asked for.
 2. **A specialized `impl` has the associated types of the `impl` it specializes.** Without it `iter().flatten()` has no item type.
@@ -19,11 +19,14 @@ One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (
 11. **`stringify!` gives the text that rustc gives**: `http.method`, not `http . method`.
 12. **A closure holds what it uses after `Alias::Variant`** too, where `Alias` is a `type` for an enum.
 13. **`swap_bytes()`, `reverse_bits()` and `black_box()` work in constants**, and so do `to_be_bytes()` and `from_be_bytes()`. The type of `time`'s `Iso8601::DEFAULT` has one.
+14. **`extern "C" fn()` is an `Fn` too**, as every safe function since Rust 1.101. rust-analyzer's `ra-ap-rustc_next_trait_solver` is older.
+15. **`-a` and `!a` do not need the type of `a` yet**, as since Rust 1.101: `let b = -a; let c: i32 = a;`.
+16. **A negative number that a procedural macro makes** is read as `-1`, not as 0. The macros of `time` make such ones: `offset!(-1)`.
 
 ## Use it
 
 ```toml
-hir-ty = { package = "rinko-rust-analyzer-hir-ty", version = "=0.373.1" }
+hir-ty = { package = "rinko-rust-analyzer-hir-ty", version = "=0.373.2" }
 base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 ```
 
@@ -41,7 +44,7 @@ base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 | `rinko-rust-analyzer-ide-diagnostics` | `ra_ap_ide_diagnostics` |
 | `rinko-rust-analyzer-load-cargo` | `ra_ap_load-cargo` |
 
-- `0.373.1` is made from `ra_ap_*` 0.0.373. Take all eleven in one version, and rust-analyzer's own crates for the rest, in exactly the version they are made from.
+- `0.373.2` is made from `ra_ap_*` 0.0.373. Take all eleven in one version, and rust-analyzer's own crates for the rest, in exactly the version they are made from.
 - The libraries keep their names: the one of `rinko-rust-analyzer-hir-ty` is `ra_ap_hir_ty`.
 
 ## Work on the fork
@@ -70,7 +73,7 @@ The same rule holds for it: the workflow says so and stops. With the branch on G
 
 ### Publish a new version
 
-1. Raise the last number: `python3 rinko/names.py 0.373.2`, then `cargo update --workspace`.
+1. Raise the last number: `python3 rinko/names.py 0.373.3`, then `cargo update --workspace`.
 2. Push. The workflow `publish-rinko` builds the crates, then waits for a person to press **Review deployments** on the run's page.
 3. In Storvald: raise the version in `crates/rinko/Cargo.toml`.
 
@@ -84,7 +87,7 @@ git switch -c rinko-0.380 <the new tag>
 git cherry-pick 2026-12-21..rinko-0.373
 ```
 
-- A clash in one of the thirteen changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
+- A clash in one of the sixteen changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
 - A clash in a `Cargo.toml` or in `Cargo.lock`: take rust-analyzer's file (`git checkout --ours <file>`), then run the two commands below again.
 
 ```sh
@@ -93,7 +96,7 @@ cargo update --workspace
 cargo test -p rinko-rust-analyzer-hir-ide -p rinko-rust-analyzer-hir-def -p rinko-rust-analyzer-hir-expand -p rinko-rust-analyzer-mbe
 ```
 
-Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name` and `RINKO_ONLY=type_fragments`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
+Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name`, `RINKO_ONLY=type_fragments` and `RINKO_ONLY=since_1_101`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
 
 Write the new version here and in **Use it**, push the branch, and make it the default one.
 

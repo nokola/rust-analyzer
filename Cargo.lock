@@ -2414,7 +2414,7 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 
 [[package]]
 name = "rinko-rust-analyzer-hir"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "arrayvec",
  "either",
@@ -2447,7 +2447,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-analysis"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "la-arena 0.3.1",
  "ra-ap-rustc_abi",
@@ -2465,7 +2465,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-def"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -2502,7 +2502,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-expand"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "cov-mark",
  "either",
@@ -2528,7 +2528,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-ide"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "cov-mark",
  "either",
@@ -2563,7 +2563,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-ty"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -2602,7 +2602,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-ide-db"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -2636,7 +2636,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-ide-diagnostics"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "cov-mark",
  "either",
@@ -2657,7 +2657,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-load-cargo"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-mbe"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -2698,7 +2698,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-test-fixture"
-version = "0.373.1"
+version = "0.373.2"
 dependencies = [
  "ra_ap_base_db",
  "ra_ap_cfg",

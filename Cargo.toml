@@ -51,21 +51,21 @@ debug = 2
 macros = { package = "ra_ap_macros", version = "=0.0.373" }
 base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 cfg = { package = "ra_ap_cfg", version = "=0.0.373", features = ["tt", "syntax"] }
-hir = { package = "rinko-rust-analyzer-hir", path = "./crates/hir", version = "=0.373.1" }
-hir-def = { package = "rinko-rust-analyzer-hir-def", path = "./crates/hir-def", version = "=0.373.1" }
-hir-expand = { package = "rinko-rust-analyzer-hir-expand", path = "./crates/hir-expand", version = "=0.373.1" }
-hir-ty = { package = "rinko-rust-analyzer-hir-ty", path = "./crates/hir-ty", version = "=0.373.1" }
-hir-analysis = { package = "rinko-rust-analyzer-hir-analysis", path = "./crates/hir-analysis", version = "=0.373.1" }
-hir-ide = { package = "rinko-rust-analyzer-hir-ide", path = "./crates/hir-ide", version = "=0.373.1" }
+hir = { package = "rinko-rust-analyzer-hir", path = "./crates/hir", version = "=0.373.2" }
+hir-def = { package = "rinko-rust-analyzer-hir-def", path = "./crates/hir-def", version = "=0.373.2" }
+hir-expand = { package = "rinko-rust-analyzer-hir-expand", path = "./crates/hir-expand", version = "=0.373.2" }
+hir-ty = { package = "rinko-rust-analyzer-hir-ty", path = "./crates/hir-ty", version = "=0.373.2" }
+hir-analysis = { package = "rinko-rust-analyzer-hir-analysis", path = "./crates/hir-analysis", version = "=0.373.2" }
+hir-ide = { package = "rinko-rust-analyzer-hir-ide", path = "./crates/hir-ide", version = "=0.373.2" }
 ide = { path = "./crates/ide", version = "0.0.0" }
 ide-assists = { path = "./crates/ide-assists", version = "0.0.0" }
 ide-completion = { path = "./crates/ide-completion", version = "0.0.0" }
-ide-db = { package = "rinko-rust-analyzer-ide-db", path = "./crates/ide-db", version = "=0.373.1" }
-ide-diagnostics = { package = "rinko-rust-analyzer-ide-diagnostics", path = "./crates/ide-diagnostics", version = "=0.373.1" }
+ide-db = { package = "rinko-rust-analyzer-ide-db", path = "./crates/ide-db", version = "=0.373.2" }
+ide-diagnostics = { package = "rinko-rust-analyzer-ide-diagnostics", path = "./crates/ide-diagnostics", version = "=0.373.2" }
 ide-ssr = { path = "./crates/ide-ssr", version = "0.0.0" }
 intern = { package = "ra_ap_intern", version = "=0.0.373" }
-load-cargo = { package = "rinko-rust-analyzer-load-cargo", path = "./crates/load-cargo", version = "=0.373.1" }
-mbe = { package = "rinko-rust-analyzer-mbe", path = "./crates/mbe", version = "=0.373.1" }
+load-cargo = { package = "rinko-rust-analyzer-load-cargo", path = "./crates/load-cargo", version = "=0.373.2" }
+mbe = { package = "rinko-rust-analyzer-mbe", path = "./crates/mbe", version = "=0.373.2" }
 parser = { package = "ra_ap_parser", version = "=0.0.373" }
 paths = { package = "ra_ap_paths", version = "=0.0.373" }
 proc-macro-api = { package = "ra_ap_proc_macro_api", version = "=0.0.373" }
@@ -76,7 +76,7 @@ span = { package = "ra_ap_span", version = "=0.0.373" }
 stdx = { package = "ra_ap_stdx", version = "=0.0.373" }
 syntax = { package = "ra_ap_syntax", version = "=0.0.373" }
 syntax-bridge = { package = "ra_ap_syntax-bridge", version = "=0.0.373" }
-test-fixture = { package = "rinko-rust-analyzer-test-fixture", path = "./crates/test-fixture", version = "=0.373.1" }
+test-fixture = { package = "rinko-rust-analyzer-test-fixture", path = "./crates/test-fixture", version = "=0.373.2" }
 test-utils = { package = "ra_ap_test_utils", version = "=0.0.373" }
 toolchain = { package = "ra_ap_toolchain", version = "=0.0.373" }
 tt = { package = "ra_ap_tt", version = "=0.0.373" }
