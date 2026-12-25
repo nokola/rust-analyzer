@@ -753,6 +753,50 @@ impl DefMap {
 
         None
     }
+
+    /// Resolves the name of a macro call in textual scope.
+    ///
+    /// A scope has every `macro_rules!` that there is at its end. Of several with the same name,
+    /// the last one before the call counts.
+    pub(crate) fn resolve_legacy_macro<'db>(
+        &self,
+        db: &'db dyn SourceDatabase,
+        local_mod: ModuleIdLt<'db>,
+        name: &Name,
+        call: AstId<ast::MacroCall>,
+    ) -> Option<MacroId> {
+        self.with_ancestor_maps(db, local_mod, &mut |map, module| {
+            let macros = map[module].scope.get_legacy_macro(name)?;
+            if let &[macro_] = macros {
+                return Some(macro_);
+            }
+            macros.iter().copied().rfind(|&it| is_defined_before(db, it, call))
+        })
+    }
+}
+
+/// Whether the definition of the macro is before the call, in the innermost file that has both:
+/// the expansion of another macro, or the source file.
+fn is_defined_before(
+    db: &dyn SourceDatabase,
+    macro_: MacroId,
+    call: AstId<ast::MacroCall>,
+) -> bool {
+    let MacroId::MacroRulesId(macro_) = macro_ else { return true };
+    // In an expansion, then where the expanded call is, and so on.
+    let places = |id: ErasedAstId| {
+        std::iter::successors(Some(id), |id| {
+            let kind = &id.file_id.macro_file()?.loc(db).kind;
+            Some(InFile::new(kind.file_id(), kind.erased_ast_id()))
+        })
+    };
+    places(macro_.lookup(db).id.erase())
+        .find_map(|macro_| {
+            let call = places(call.erase()).find(|call| call.file_id == macro_.file_id)?;
+            Some(macro_.to_range(db).start() < call.to_range(db).start())
+        })
+        // It is from the file of another module.
+        .unwrap_or(true)
 }
 
 impl ModuleData {
@@ -873,7 +917,7 @@ pub(crate) fn macro_styles_from_id(db: &dyn SourceDatabase, macro_id: MacroId) -
 /// We ignore resolutions from one sub-namespace when searching names in scope for another.
 ///
 /// [rustc]: https://github.com/rust-lang/rust/blob/1.69.0/compiler/rustc_resolve/src/macros.rs#L75
-fn sub_namespace_match(
+pub(crate) fn sub_namespace_match(
     db: &dyn SourceDatabase,
     macro_id: MacroId,
     expected: Option<MacroSubNs>,

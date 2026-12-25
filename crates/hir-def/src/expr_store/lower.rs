@@ -56,7 +56,7 @@ use crate::{
     },
     item_scope::BuiltinShadowMode,
     lang_item::{LangItemTarget, LangItems},
-    nameres::{DefMap, LocalDefMap, MacroSubNs, block_def_map},
+    nameres::{DefMap, LocalDefMap, MacroSubNs, block_def_map, sub_namespace_match},
     signatures::TypeAliasSignature,
     type_ref::{
         ArrayType, ConstRef, FnType, LifetimeRef, LifetimeRefId, Mutability, PathId, Rawness,
@@ -2629,25 +2629,31 @@ impl<'db> ExprCollector<'db> {
     {
         let macro_call_ptr = self.expander.in_file(syntax_ptr);
 
-        let block_call = self.def_map.modules[self.module].scope.macro_invoc(
-            self.expander.in_file(self.expander.ast_id_map().ast_id_for_ptr(syntax_ptr)),
-        );
+        let ast_id = self.expander.in_file(self.expander.ast_id_map().ast_id_for_ptr(syntax_ptr));
+        let block_call = self.def_map.modules[self.module].scope.macro_invoc(ast_id);
         let res = match block_call {
             // fast path, macro call is in a block module
             Some(call) => Ok(self.expander.enter_expand_id(self.db, call)),
             None => {
-                let resolver = |path: &_| {
-                    self.def_map
-                        .resolve_path(
-                            self.local_def_map,
-                            self.db,
-                            self.module,
-                            path,
-                            crate::item_scope::BuiltinShadowMode::Other,
-                            Some(MacroSubNs::Bang),
-                        )
-                        .0
-                        .take_macros()
+                let resolver = |path: &ModPath| {
+                    let legacy = path.as_ident().and_then(|name| {
+                        self.def_map.resolve_legacy_macro(self.db, self.module, name, ast_id)
+                    });
+                    legacy
+                        .filter(|&id| sub_namespace_match(self.db, id, Some(MacroSubNs::Bang)))
+                        .or_else(|| {
+                            self.def_map
+                                .resolve_path(
+                                    self.local_def_map,
+                                    self.db,
+                                    self.module,
+                                    path,
+                                    crate::item_scope::BuiltinShadowMode::Other,
+                                    Some(MacroSubNs::Bang),
+                                )
+                                .0
+                                .take_macros()
+                        })
                 };
                 self.expander.enter_expand(
                     self.db,

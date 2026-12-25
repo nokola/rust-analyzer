@@ -1537,3 +1537,60 @@ fn main() {
     "#,
     );
 }
+
+#[test]
+fn macro_rules_of_the_same_name() {
+    check_types(
+        r#"
+macro_rules! m { () => { 0u8 } }
+macro_rules! make { ($name:ident) => { let $name = 0u8; } }
+fn first() {
+    let it = m!();
+     // ^^ u8
+    make!(made);
+    made;
+ // ^^^^ u8
+}
+macro_rules! m { () => { 0u16 } }
+macro_rules! make { ($name:ident) => { let $name = 0u16; } }
+fn second() {
+    let it = m!();
+     // ^^ u16
+    make!(made);
+    made;
+ // ^^^^ u16
+    macro_rules! m { () => { 0u32 } }
+    let it = m!();
+     // ^^ u32
+    macro_rules! m { () => { 0u64 } }
+    let it = { m!() };
+     // ^^ u64
+}
+macro_rules! m { () => { 0i8 } }
+macro_rules! make { ($name:ident) => { let $name = 0i8; } }
+"#,
+    );
+}
+
+#[test]
+fn variable_in_macro_rules_that_an_expansion_defines_twice() {
+    check_types(
+        r#"
+macro_rules! outer {
+    ($name:ident, $e:expr) => {
+        let it = $e;
+        macro_rules! inner { () => { it } }
+        let $name = inner!();
+    }
+}
+fn test() {
+    outer!(first, 0u8);
+    outer!(second, 0u16);
+    first;
+ // ^^^^^ u8
+    second;
+ // ^^^^^^ u16
+}
+"#,
+    );
+}

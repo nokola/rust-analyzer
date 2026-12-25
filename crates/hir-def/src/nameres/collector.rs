@@ -2704,9 +2704,14 @@ impl ModCollector<'_, '_> {
             |path| {
                 path.as_ident().and_then(|name| {
                     let def_map = &self.def_collector.def_map;
-                    def_map
-                        .with_ancestor_maps(db, self.module_id, &mut |map, module| {
-                            map[module].scope.get_legacy_macro(name)?.last().copied()
+                    // While we collect this map, it has only the macros before the call.
+                    let legacy = def_map[self.module_id].scope.get_legacy_macro(name);
+                    legacy
+                        .and_then(|it| it.last().copied())
+                        .or_else(|| {
+                            let parent = def_map.parent()?;
+                            let map = parent.def_map(db);
+                            map.resolve_legacy_macro(db, parent, name, ast_id.ast_id)
                         })
                         .or_else(|| def_map[self.module_id].scope.get(name).take_macros())
                         .or_else(|| Some(def_map.macro_use_prelude.get(name).copied()?.0))
