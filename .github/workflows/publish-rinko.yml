@@ -60,6 +60,10 @@ jobs:
           fi
       - run: rustup update stable --no-self-update
       - run: cargo test --locked -p rinko-rust-analyzer-hir-ide -p rinko-rust-analyzer-hir-def -p rinko-rust-analyzer-hir-expand -p rinko-rust-analyzer-mbe
+        env:
+          # rust-analyzer's slow tests run where `CI` is set. They write into the
+          # folder of `test-utils`, which comes from crates.io here.
+          SKIP_SLOW_TESTS: 1
       - run: cargo publish --dry-run --locked $CRATES
 
   publish:
