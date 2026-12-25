@@ -1170,6 +1170,31 @@ impl<'a, 'db> Evaluator<'a, 'db> {
                 destination
                     .write_from_bytes(self, &(result as u128).to_le_bytes()[0..destination.size])
             }
+            "bswap" => {
+                let [arg] = args else {
+                    return Err(MirEvalError::InternalError("bswap arg is not provided".into()));
+                };
+                let result: Vec<u8> = arg.get(self)?.iter().rev().copied().collect();
+                destination.write_from_bytes(self, &result)
+            }
+            "bitreverse" => {
+                let [arg] = args else {
+                    return Err(MirEvalError::InternalError(
+                        "bitreverse arg is not provided".into(),
+                    ));
+                };
+                let result: Vec<u8> =
+                    arg.get(self)?.iter().rev().map(|byte| byte.reverse_bits()).collect();
+                destination.write_from_bytes(self, &result)
+            }
+            "black_box" => {
+                let [arg] = args else {
+                    return Err(MirEvalError::InternalError(
+                        "black_box arg is not provided".into(),
+                    ));
+                };
+                destination.write_from_interval(self, arg.interval)
+            }
             "rotate_left" => {
                 let [lhs, rhs] = args else {
                     return Err(MirEvalError::InternalError(

@@ -805,6 +805,41 @@ fn cttz() {
 }
 
 #[test]
+fn bswap_and_bitreverse() {
+    check_number(
+        r#"
+        #[rustc_intrinsic]
+        pub fn bswap<T: Copy>(x: T) -> T;
+
+        const GOAL: u32 = bswap(0x01020304u32);
+        "#,
+        0x04030201,
+    );
+    check_number(
+        r#"
+        #[rustc_intrinsic]
+        pub fn bitreverse<T: Copy>(x: T) -> T;
+
+        const GOAL: u16 = bitreverse(6u16);
+        "#,
+        0x6000,
+    );
+}
+
+#[test]
+fn black_box() {
+    check_number(
+        r#"
+        #[rustc_intrinsic]
+        pub fn black_box<T>(x: T) -> T;
+
+        const GOAL: u8 = black_box(5u8);
+        "#,
+        5,
+    );
+}
+
+#[test]
 fn rotate() {
     check_number(
         r#"
