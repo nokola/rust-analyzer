@@ -4519,3 +4519,41 @@ fn main() {
     "#,
     );
 }
+
+#[test]
+fn type_of_unary_operand_is_known_later() {
+    check_types(
+        r#"
+//- minicore: default, unary_ops, builtin_impls
+struct Thing;
+struct Negated;
+impl core::ops::Neg for Thing {
+    type Output = Negated;
+    fn neg(self) -> Negated { loop {} }
+}
+fn unknown<T>() -> T { loop {} }
+
+fn foo() {
+    let a = Default::default();
+    let b = -a;
+      //^ i32
+    let _: i32 = a;
+
+    let c = unknown();
+    let d = !c;
+      //^ u8
+    let _: u8 = c;
+
+    let e = unknown();
+    let f = -e;
+      //^ Negated
+    let _: Thing = e;
+
+    let g = unknown();
+    let h = *g;
+      //^ {unknown}
+    let _: &u8 = g;
+}
+    "#,
+    );
+}

@@ -19,7 +19,7 @@ use hir_expand::name::Name;
 use rustc_ast_ir::Mutability;
 use rustc_hash::FxHashMap;
 use rustc_type_ir::{
-    InferTy, Interner, TypeVisitableExt,
+    InferTy, TypeVisitableExt,
     inherent::{IntoKind, Ty as _},
 };
 use stdx::never;
@@ -1298,9 +1298,11 @@ impl<'db> InferenceContext<'db> {
         };
         let mut oprnd_t = self.infer_expr_inner(oprnd, expected_inner, ExprIsRead::Yes);
 
-        oprnd_t = self.structurally_resolve_type(oprnd.into(), oprnd_t);
+        oprnd_t = self.table.try_structurally_resolve_type(oprnd.into(), oprnd_t);
         match unop {
             UnaryOp::Deref => {
+                // `!` and `-` are calls of a trait's method: the type can be known later.
+                oprnd_t = self.structurally_resolve_type(oprnd.into(), oprnd_t);
                 if let Some(ty) = self.lookup_derefing(expr, oprnd, oprnd_t) {
                     oprnd_t = ty;
                 } else {
