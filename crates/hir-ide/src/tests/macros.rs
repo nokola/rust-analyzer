@@ -1594,3 +1594,19 @@ fn test() {
 "#,
     );
 }
+
+#[test]
+fn less_than_after_type_fragment() {
+    check_types(
+        r#"
+macro_rules! shift { ($t:ty, $n:expr) => { 1 as $t << $n } }
+macro_rules! less { ($a:expr, $t:ty, $n:expr) => { $a as $t < $n } }
+fn main() {
+    let it = shift!(u32, 4);
+     // ^^ u32
+    let it = less!(3u8, u32, 4);
+     // ^^ bool
+}
+"#,
+    );
+}

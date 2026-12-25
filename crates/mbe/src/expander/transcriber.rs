@@ -171,7 +171,8 @@ fn expand_subtree(
     marker: impl Fn(&mut Span) + Copy,
 ) -> ExpandResult<()> {
     let mut err = None;
-    'ops: for op in template.iter() {
+    let mut ops = template.iter().peekable();
+    'ops: while let Some(op) = ops.next() {
         match op {
             Op::Literal(it) => builder.push(tt::Leaf::from({
                 let mut it = it.clone();
@@ -201,8 +202,12 @@ fn expand_subtree(
                 err = err.or(e);
             }
             Op::Var { name, id, .. } => {
+                let is_before_less_than = matches!(
+                    ops.peek(),
+                    Some(Op::Punct(puncts)) if puncts.first().is_some_and(|it| it.char == '<')
+                );
                 let ExpandResult { value: (), err: e } =
-                    expand_var(ctx, name, *id, builder, marker);
+                    expand_var(ctx, name, *id, is_before_less_than, builder, marker);
                 err = err.or(e);
             }
             Op::Repeat { tokens: subtree, kind, separator } => {
@@ -381,6 +386,7 @@ fn expand_var(
     ctx: &mut ExpandCtx<'_>,
     v: &Symbol,
     id: Span,
+    is_before_less_than: bool,
     builder: &mut tt::TopSubtreeBuilder,
     marker: impl Fn(&mut Span) + Copy,
 ) -> ExpandResult<()> {
@@ -389,6 +395,18 @@ fn expand_var(
 
     match ctx.bindings.get_fragment(v, id, &mut ctx.nesting, marker) {
         Ok(fragment) => {
+            // In `x as $ty < y` the type is complete, so that the `<` is a comparison. Without
+            // parentheses it would start the generic arguments of the type.
+            let wrap_in_parens = is_before_less_than
+                && matches!(
+                    fragment,
+                    Fragment::Tokens { origin: TokensOrigin::Ast, .. } | Fragment::Path(_)
+                );
+            let mut span = id;
+            marker(&mut span);
+            if wrap_in_parens {
+                builder.open(tt::DelimiterKind::Parenthesis, span);
+            }
             match fragment {
                 // rustc spacing is not like ours. Ours is like proc macros', it dictates how puncts will actually be joined.
                 // rustc uses them mostly for pretty printing. So we have to deviate a bit from what rustc does here.
@@ -405,8 +423,6 @@ fn expand_var(
                 }
                 Fragment::Expr(sub) => {
                     let sub = sub.strip_invisible();
-                    let mut span = id;
-                    marker(&mut span);
 
                     // Check if this is a simple negative literal (MINUS + LITERAL)
                     // that should not be wrapped in parentheses
@@ -434,6 +450,9 @@ fn expand_var(
                 Fragment::Path(tt) => fix_up_and_push_path_tt(ctx, builder, tt),
                 Fragment::Empty => (),
             };
+            if wrap_in_parens {
+                builder.close(span);
+            }
             ExpandResult::ok(())
         }
         Err(e) if matches!(e.inner.1, ExpandErrorKind::UnresolvedBinding(_)) => {
