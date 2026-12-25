@@ -1512,3 +1512,28 @@ fn main() {
         "#]],
     )
 }
+
+#[test]
+fn cfg_on_expr_fragment() {
+    check_types(
+        r#"
+macro_rules! array {
+    ($($x:expr),+) => { [$($x),+] };
+}
+macro_rules! call {
+    ($f:ident, $($x:expr),+) => { $f($($x),+) };
+}
+
+fn two(a: u8, b: u16) -> u32 { 0 }
+
+fn main() {
+    let a = array![#[cfg(all())] 1u8, #[cfg(any())] 2u8, 3u8];
+    a;
+  //^ [u8; 2]
+    let b = call!(two, #[cfg(any())] "", 1, #[cfg(all())] 2);
+    b;
+  //^ u32
+}
+    "#,
+    );
+}

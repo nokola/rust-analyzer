@@ -1628,7 +1628,11 @@ impl<'db> ExprCollector<'db> {
                 self.alloc_expr(Expr::Break { expr, label }, syntax_ptr)
             }
             ast::Expr::ParenExpr(e) => {
-                let inner = self.collect_expr_opt(e.expr());
+                // A macro puts parentheses around an `expr` fragment, and with it around its `#[cfg]`.
+                let inner = match e.expr() {
+                    Some(expr) => self.maybe_collect_expr(expr)?,
+                    None => self.missing_expr(),
+                };
                 // make the paren expr point to the inner expression as well for IDE resolution
                 let src = self.expander.in_file(syntax_ptr);
                 self.store.expr_map.insert(src, inner.into());
