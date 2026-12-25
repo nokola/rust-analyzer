@@ -3028,3 +3028,22 @@ fn uninhabited_enum_discriminant_read() {
         |e| matches!(e, ConstEvalError::MirEvalError(MirEvalError::UndefinedBehavior(_))),
     );
 }
+
+#[test]
+fn negative_literal_of_proc_macro() {
+    check_number(
+        r#"
+    //- proc_macros: negative_number
+    use proc_macros::negative_number;
+    const GOAL: i32 = {
+        let matched = match -1 {
+            negative_number!(1) => 5,
+            _ => 0,
+        };
+        let float = negative_number!(1.5f64) * negative_number!(2.0);
+        10 * negative_number!(3) + matched + float as i32
+    };
+    "#,
+        -22,
+    );
+}

@@ -339,7 +339,10 @@ impl CustomProcMacroExpander {
                     mixed_site,
                     current_dir,
                 ) {
-                    Ok(t) => ExpandResult::ok(t),
+                    Ok(mut t) => {
+                        split_negative_numbers(&mut t);
+                        ExpandResult::ok(t)
+                    }
                     Err(err) => match err {
                         // Don't discard the item in case something unexpected happened while expanding attributes
                         ProcMacroExpansionError::System(text)
@@ -366,4 +369,29 @@ impl CustomProcMacroExpander {
             }
         }
     }
+}
+
+/// Splits each literal such as `-1` into `-` and `1`, as rustc does.
+///
+/// Needed because a procedural macro can give a negative number as one literal, with
+/// `Literal::i32_unsuffixed(-1)`, but a literal in source has no sign: we would read it as 0.
+fn split_negative_numbers(tt: &mut tt::TopSubtree) {
+    let split = |token: &tt::TokenTree| {
+        let tt::TokenTree::Leaf(tt::Leaf::Literal(literal)) = token else { return None };
+        if !matches!(literal.kind, tt::LitKind::Integer | tt::LitKind::Float) {
+            return None;
+        }
+        let (text, suffix) = literal.text_and_suffix();
+        let span = literal.span;
+        let number = tt::Literal::new(text.strip_prefix('-')?, span, literal.kind, suffix);
+        let minus = tt::Punct { char: '-', spacing: tt::Spacing::Alone, span };
+        Some(tt::TopSubtree::invisible_from_leaves(span, [minus.into(), number.into()]))
+    };
+    let split_numbers: Vec<_> =
+        tt.as_token_trees().iter_flat_tokens().filter_map(|token| split(&token)).collect();
+    let mut split_numbers = split_numbers.iter();
+    tt::transform_tt(tt, |token| match split(token).and_then(|_| split_numbers.next()) {
+        Some(split_number) => tt::TransformTtAction::ReplaceWith(split_number.token_trees()),
+        None => tt::TransformTtAction::Keep,
+    });
 }

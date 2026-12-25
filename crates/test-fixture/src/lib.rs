@@ -709,6 +709,21 @@ pub fn generate_suffixed_type(_attr: TokenStream, input: TokenStream) -> TokenSt
                 disabled: false,
             },
         ),
+        (
+            r#"
+#[proc_macro]
+pub fn negative_number(input: TokenStream) -> TokenStream {
+    input
+}
+"#
+            .into(),
+            ProcMacro {
+                name: Symbol::intern("negative_number"),
+                kind: ProcMacroKind::Bang,
+                expander: sync::Arc::new(NegativeNumberProcMacroExpander),
+                disabled: false,
+            },
+        ),
     ])
 }
 
@@ -1181,6 +1196,34 @@ impl ProcMacroExpander for DisallowCfgProcMacroExpander {
             }
         }
         Ok(subtree.clone())
+    }
+
+    fn eq_dyn(&self, other: &dyn ProcMacroExpander) -> bool {
+        other.type_id() == TypeId::of::<Self>()
+    }
+}
+
+// Puts a `-` before a number, in one literal: `Literal::i32_unsuffixed(-1)` makes such a one.
+#[derive(Debug)]
+struct NegativeNumberProcMacroExpander;
+impl ProcMacroExpander for NegativeNumberProcMacroExpander {
+    fn expand(
+        &self,
+        _: &dyn SourceDatabase,
+        subtree: &TopSubtree,
+        _: Option<&TopSubtree>,
+        _: &Env,
+        _: Span,
+        call_site: Span,
+        _: Span,
+        _: String,
+    ) -> Result<TopSubtree, ProcMacroExpansionError> {
+        let Some(TtElement::Leaf(Leaf::Literal(number))) = subtree.iter().next() else {
+            return Err(ProcMacroExpansionError::Panic("incorrect Input".into()));
+        };
+        let (text, suffix) = number.text_and_suffix();
+        let negative = tt::Literal::new(&format!("-{text}"), number.span, number.kind, suffix);
+        Ok(TopSubtree::invisible_from_leaves(call_site, [negative.into()]))
     }
 
     fn eq_dyn(&self, other: &dyn ProcMacroExpander) -> bool {
