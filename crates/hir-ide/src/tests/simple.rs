@@ -4493,3 +4493,29 @@ struct Foo<const N: usize> {
     "#,
     );
 }
+
+#[test]
+fn record_literal_generic_args_are_inferred_from_bounds() {
+    check_types(
+        r#"
+//- minicore: iterator
+struct Oks<I: Iterator<Item = (T, E)>, T, E> { iter: I }
+
+fn oks<I: Iterator<Item = (T, E)>, T, E>(iter: I) -> Oks<I, T, E> {
+    Oks { iter }
+  //^^^^^^^^^^^^ Oks<I, T, E>
+}
+
+struct Bytes;
+impl Iterator for Bytes {
+    type Item = (u8, i16);
+    fn next(&mut self) -> Option<(u8, i16)> { loop {} }
+}
+
+fn main() {
+    Oks { iter: Bytes };
+  //^^^^^^^^^^^^^^^^^^^ Oks<Bytes, u8, i16>
+}
+    "#,
+    );
+}
