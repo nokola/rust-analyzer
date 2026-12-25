@@ -800,69 +800,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc0fef456e4baa96da950455cd02c081ca953b141298e41db3fc7e36b1da849c"
 
 [[package]]
-name = "hir-def"
-version = "0.0.0"
-dependencies = [
- "arrayvec",
- "bitflags",
- "cov-mark",
- "drop_bomb",
- "either",
- "expect-test 1.5.1 (registry+https://github.com/rust-lang/crates.io-index)",
- "fst",
- "indexmap",
- "itertools 0.15.0",
- "la-arena 0.3.1",
- "ra-ap-rustc_abi",
- "ra-ap-rustc_parse_format",
- "ra-ap-rustc_type_ir",
- "ra_ap_base_db",
- "ra_ap_cfg",
- "ra_ap_hir_expand",
- "ra_ap_intern",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_syntax",
- "ra_ap_syntax-bridge",
- "ra_ap_test_fixture",
- "ra_ap_test_utils",
- "ra_ap_tt",
- "rustc-hash 2.1.2",
- "rustc_apfloat",
- "salsa",
- "smallvec",
- "thin-vec",
- "tracing",
- "triomphe",
-]
-
-[[package]]
-name = "hir-expand"
-version = "0.0.0"
-dependencies = [
- "cov-mark",
- "either",
- "expect-test 1.5.1 (registry+https://github.com/rust-lang/crates.io-index)",
- "itertools 0.15.0",
- "ra_ap_base_db",
- "ra_ap_cfg",
- "ra_ap_intern",
- "ra_ap_mbe",
- "ra_ap_parser",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_syntax",
- "ra_ap_syntax-bridge",
- "ra_ap_tt",
- "rustc-hash 2.1.2",
- "salsa",
- "smallvec",
- "thin-vec",
- "tracing",
- "triomphe",
-]
-
-[[package]]
 name = "icu_collections"
 version = "2.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -973,12 +910,12 @@ dependencies = [
  "ra_ap_span",
  "ra_ap_stdx",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "ra_ap_toolchain",
  "rinko-rust-analyzer-hir",
  "rinko-rust-analyzer-ide-db",
  "rinko-rust-analyzer-ide-diagnostics",
+ "rinko-rust-analyzer-test-fixture",
  "rustc_apfloat",
  "smallvec",
  "tracing",
@@ -996,10 +933,10 @@ dependencies = [
  "itertools 0.15.0",
  "ra_ap_stdx",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "rinko-rust-analyzer-hir",
  "rinko-rust-analyzer-ide-db",
+ "rinko-rust-analyzer-test-fixture",
  "smallvec",
  "tracing",
 ]
@@ -1015,10 +952,10 @@ dependencies = [
  "ra_ap_macros",
  "ra_ap_stdx",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "rinko-rust-analyzer-hir",
  "rinko-rust-analyzer-ide-db",
+ "rinko-rust-analyzer-test-fixture",
  "smallvec",
  "tracing",
 ]
@@ -1032,10 +969,10 @@ dependencies = [
  "itertools 0.15.0",
  "ra_ap_parser",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "rinko-rust-analyzer-hir",
  "rinko-rust-analyzer-ide-db",
+ "rinko-rust-analyzer-test-fixture",
  "triomphe",
 ]
 
@@ -1321,28 +1258,6 @@ dependencies = [
  "quote",
  "syn 3.0.3",
  "synstructure 0.14.0",
-]
-
-[[package]]
-name = "mbe"
-version = "0.0.0"
-dependencies = [
- "arrayvec",
- "bitflags",
- "cov-mark",
- "expect-test 1.5.1 (registry+https://github.com/rust-lang/crates.io-index)",
- "ra-ap-rustc_lexer",
- "ra_ap_intern",
- "ra_ap_parser",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_syntax",
- "ra_ap_syntax-bridge",
- "ra_ap_test_utils",
- "ra_ap_tt",
- "rustc-hash 2.1.2",
- "salsa",
- "smallvec",
 ]
 
 [[package]]
@@ -2110,69 +2025,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "081b577a077c1ae1d79b021c3e4ef882727358385aee0bdda4c845fb028c2c7f"
 
 [[package]]
-name = "ra_ap_hir_def"
-version = "0.0.373"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed50e942a83e6a088e6d34680b52e16f276e5b9be331f827fca70ec46c66af9a"
-dependencies = [
- "arrayvec",
- "bitflags",
- "cov-mark",
- "drop_bomb",
- "either",
- "fst",
- "indexmap",
- "itertools 0.15.0",
- "la-arena 0.3.1",
- "ra-ap-rustc_abi",
- "ra-ap-rustc_parse_format",
- "ra-ap-rustc_type_ir",
- "ra_ap_base_db",
- "ra_ap_cfg",
- "ra_ap_hir_expand",
- "ra_ap_intern",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_syntax",
- "ra_ap_syntax-bridge",
- "ra_ap_tt",
- "rustc-hash 2.1.2",
- "rustc_apfloat",
- "salsa",
- "smallvec",
- "thin-vec",
- "tracing",
- "triomphe",
-]
-
-[[package]]
-name = "ra_ap_hir_expand"
-version = "0.0.373"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7684e34bf8795a6b20fdb38f1b519c1d6dc9262537773e5e4e5e3e3059511c9"
-dependencies = [
- "cov-mark",
- "either",
- "itertools 0.15.0",
- "ra_ap_base_db",
- "ra_ap_cfg",
- "ra_ap_intern",
- "ra_ap_mbe",
- "ra_ap_parser",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_syntax",
- "ra_ap_syntax-bridge",
- "ra_ap_tt",
- "rustc-hash 2.1.2",
- "salsa",
- "smallvec",
- "thin-vec",
- "tracing",
- "triomphe",
-]
-
-[[package]]
 name = "ra_ap_intern"
 version = "0.0.373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2196,27 +2048,6 @@ dependencies = [
  "quote",
  "syn 3.0.3",
  "synstructure 0.14.0",
-]
-
-[[package]]
-name = "ra_ap_mbe"
-version = "0.0.373"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87f64a45503e43c84365ecf96c360f6a06ff53f4a213720009f500fa3bc809f1"
-dependencies = [
- "arrayvec",
- "bitflags",
- "cov-mark",
- "ra-ap-rustc_lexer",
- "ra_ap_intern",
- "ra_ap_parser",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_syntax-bridge",
- "ra_ap_tt",
- "rustc-hash 2.1.2",
- "salsa",
- "smallvec",
 ]
 
 [[package]]
@@ -2389,24 +2220,6 @@ dependencies = [
  "ra_ap_syntax",
  "ra_ap_tt",
  "rustc-hash 2.1.2",
-]
-
-[[package]]
-name = "ra_ap_test_fixture"
-version = "0.0.373"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "348506757d666e74de9a86d286d76530ea44164324168dd49ae2599330e0b7a9"
-dependencies = [
- "ra_ap_base_db",
- "ra_ap_cfg",
- "ra_ap_hir_expand",
- "ra_ap_intern",
- "ra_ap_paths",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_test_utils",
- "ra_ap_tt",
- "triomphe",
 ]
 
 [[package]]
@@ -2601,7 +2414,7 @@ checksum = "dc897dd8d9e8bd1ed8cdad82b5966c3e0ecae09fb1907d58efaa013543185d0a"
 
 [[package]]
 name = "rinko-rust-analyzer-hir"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "arrayvec",
  "either",
@@ -2611,17 +2424,17 @@ dependencies = [
  "ra-ap-rustc_type_ir",
  "ra_ap_base_db",
  "ra_ap_cfg",
- "ra_ap_hir_def",
- "ra_ap_hir_expand",
  "ra_ap_intern",
  "ra_ap_span",
  "ra_ap_stdx",
  "ra_ap_syntax",
  "ra_ap_syntax-bridge",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "ra_ap_tt",
+ "rinko-rust-analyzer-hir-def",
+ "rinko-rust-analyzer-hir-expand",
  "rinko-rust-analyzer-hir-ide",
+ "rinko-rust-analyzer-test-fixture",
  "rustc-hash 2.1.2",
  "salsa",
  "serde_json",
@@ -2634,14 +2447,14 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-analysis"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "la-arena 0.3.1",
  "ra-ap-rustc_abi",
  "ra-ap-rustc_index",
  "ra-ap-rustc_type_ir",
  "ra_ap_base_db",
- "ra_ap_hir_def",
+ "rinko-rust-analyzer-hir-def",
  "rinko-rust-analyzer-hir-ty",
  "rustc-hash 2.1.2",
  "salsa",
@@ -2651,8 +2464,71 @@ dependencies = [
 ]
 
 [[package]]
+name = "rinko-rust-analyzer-hir-def"
+version = "0.373.1"
+dependencies = [
+ "arrayvec",
+ "bitflags",
+ "cov-mark",
+ "drop_bomb",
+ "either",
+ "expect-test 1.5.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "fst",
+ "indexmap",
+ "itertools 0.15.0",
+ "la-arena 0.3.1",
+ "ra-ap-rustc_abi",
+ "ra-ap-rustc_parse_format",
+ "ra-ap-rustc_type_ir",
+ "ra_ap_base_db",
+ "ra_ap_cfg",
+ "ra_ap_intern",
+ "ra_ap_span",
+ "ra_ap_stdx",
+ "ra_ap_syntax",
+ "ra_ap_syntax-bridge",
+ "ra_ap_test_utils",
+ "ra_ap_tt",
+ "rinko-rust-analyzer-hir-expand",
+ "rinko-rust-analyzer-test-fixture",
+ "rustc-hash 2.1.2",
+ "rustc_apfloat",
+ "salsa",
+ "smallvec",
+ "thin-vec",
+ "tracing",
+ "triomphe",
+]
+
+[[package]]
+name = "rinko-rust-analyzer-hir-expand"
+version = "0.373.1"
+dependencies = [
+ "cov-mark",
+ "either",
+ "expect-test 1.5.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "itertools 0.15.0",
+ "ra_ap_base_db",
+ "ra_ap_cfg",
+ "ra_ap_intern",
+ "ra_ap_parser",
+ "ra_ap_span",
+ "ra_ap_stdx",
+ "ra_ap_syntax",
+ "ra_ap_syntax-bridge",
+ "ra_ap_tt",
+ "rinko-rust-analyzer-mbe",
+ "rustc-hash 2.1.2",
+ "salsa",
+ "smallvec",
+ "thin-vec",
+ "tracing",
+ "triomphe",
+]
+
+[[package]]
 name = "rinko-rust-analyzer-hir-ide"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "cov-mark",
  "either",
@@ -2664,18 +2540,18 @@ dependencies = [
  "ra-ap-rustc_pattern_analysis",
  "ra-ap-rustc_type_ir",
  "ra_ap_base_db",
- "ra_ap_hir_def",
- "ra_ap_hir_expand",
  "ra_ap_intern",
  "ra_ap_macros",
  "ra_ap_project_model",
  "ra_ap_span",
  "ra_ap_stdx",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "rinko-rust-analyzer-hir-analysis",
+ "rinko-rust-analyzer-hir-def",
+ "rinko-rust-analyzer-hir-expand",
  "rinko-rust-analyzer-hir-ty",
+ "rinko-rust-analyzer-test-fixture",
  "rustc-hash 2.1.2",
  "rustc_apfloat",
  "salsa",
@@ -2687,7 +2563,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-hir-ty"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -2704,13 +2580,13 @@ dependencies = [
  "ra-ap-rustc_next_trait_solver",
  "ra-ap-rustc_type_ir",
  "ra_ap_base_db",
- "ra_ap_hir_def",
- "ra_ap_hir_expand",
  "ra_ap_intern",
  "ra_ap_macros",
  "ra_ap_span",
  "ra_ap_stdx",
  "ra_ap_syntax",
+ "rinko-rust-analyzer-hir-def",
+ "rinko-rust-analyzer-hir-expand",
  "rustc-hash 2.1.2",
  "rustc_apfloat",
  "salsa",
@@ -2726,7 +2602,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-ide-db"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "arrayvec",
  "bitflags",
@@ -2746,11 +2622,11 @@ dependencies = [
  "ra_ap_span",
  "ra_ap_stdx",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "ra_ap_vfs",
  "rayon",
  "rinko-rust-analyzer-hir",
+ "rinko-rust-analyzer-test-fixture",
  "rustc-hash 2.1.2",
  "salsa",
  "smallvec",
@@ -2760,7 +2636,7 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-ide-diagnostics"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "cov-mark",
  "either",
@@ -2770,10 +2646,10 @@ dependencies = [
  "ra_ap_paths",
  "ra_ap_stdx",
  "ra_ap_syntax",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "rinko-rust-analyzer-hir",
  "rinko-rust-analyzer-ide-db",
+ "rinko-rust-analyzer-test-fixture",
  "serde_json",
  "smallvec",
  "tracing",
@@ -2781,12 +2657,11 @@ dependencies = [
 
 [[package]]
 name = "rinko-rust-analyzer-load-cargo"
-version = "0.373.0"
+version = "0.373.1"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
  "itertools 0.15.0",
- "ra_ap_hir_expand",
  "ra_ap_intern",
  "ra_ap_proc_macro_api",
  "ra_ap_project_model",
@@ -2794,8 +2669,47 @@ dependencies = [
  "ra_ap_tt",
  "ra_ap_vfs",
  "ra_ap_vfs-notify",
+ "rinko-rust-analyzer-hir-expand",
  "rinko-rust-analyzer-ide-db",
  "tracing",
+]
+
+[[package]]
+name = "rinko-rust-analyzer-mbe"
+version = "0.373.1"
+dependencies = [
+ "arrayvec",
+ "bitflags",
+ "cov-mark",
+ "expect-test 1.5.1 (registry+https://github.com/rust-lang/crates.io-index)",
+ "ra-ap-rustc_lexer",
+ "ra_ap_intern",
+ "ra_ap_parser",
+ "ra_ap_span",
+ "ra_ap_stdx",
+ "ra_ap_syntax",
+ "ra_ap_syntax-bridge",
+ "ra_ap_test_utils",
+ "ra_ap_tt",
+ "rustc-hash 2.1.2",
+ "salsa",
+ "smallvec",
+]
+
+[[package]]
+name = "rinko-rust-analyzer-test-fixture"
+version = "0.373.1"
+dependencies = [
+ "ra_ap_base_db",
+ "ra_ap_cfg",
+ "ra_ap_intern",
+ "ra_ap_paths",
+ "ra_ap_span",
+ "ra_ap_stdx",
+ "ra_ap_test_utils",
+ "ra_ap_tt",
+ "rinko-rust-analyzer-hir-expand",
+ "triomphe",
 ]
 
 [[package]]
@@ -2838,7 +2752,6 @@ dependencies = [
  "process-wrap",
  "ra-ap-rustc_type_ir",
  "ra_ap_cfg",
- "ra_ap_hir_def",
  "ra_ap_parser",
  "ra_ap_paths",
  "ra_ap_proc_macro_api",
@@ -2847,16 +2760,17 @@ dependencies = [
  "ra_ap_stdx",
  "ra_ap_syntax",
  "ra_ap_syntax-bridge",
- "ra_ap_test_fixture",
  "ra_ap_test_utils",
  "ra_ap_toolchain",
  "ra_ap_vfs",
  "ra_ap_vfs-notify",
  "rayon",
  "rinko-rust-analyzer-hir",
+ "rinko-rust-analyzer-hir-def",
  "rinko-rust-analyzer-hir-ty",
  "rinko-rust-analyzer-ide-db",
  "rinko-rust-analyzer-load-cargo",
+ "rinko-rust-analyzer-test-fixture",
  "rustc-hash 2.1.2",
  "scip",
  "semver",
@@ -3288,22 +3202,6 @@ name = "tenthash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e5c4bcc0a4fa333239f43662d15fbf995f384b2aeaf89c4ab4c83353d6cbb952"
-
-[[package]]
-name = "test-fixture"
-version = "0.0.0"
-dependencies = [
- "ra_ap_base_db",
- "ra_ap_cfg",
- "ra_ap_hir_expand",
- "ra_ap_intern",
- "ra_ap_paths",
- "ra_ap_span",
- "ra_ap_stdx",
- "ra_ap_test_utils",
- "ra_ap_tt",
- "triomphe",
-]
 
 [[package]]
 name = "test-utils"

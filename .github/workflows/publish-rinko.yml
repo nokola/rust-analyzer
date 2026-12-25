@@ -59,7 +59,7 @@ jobs:
               exit 1
           fi
       - run: rustup update stable --no-self-update
-      - run: cargo test --locked -p rinko-rust-analyzer-hir-ide
+      - run: cargo test --locked -p rinko-rust-analyzer-hir-ide -p rinko-rust-analyzer-hir-def -p rinko-rust-analyzer-hir-expand -p rinko-rust-analyzer-mbe
       - run: cargo publish --dry-run --locked $CRATES
 
   publish:

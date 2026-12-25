@@ -1,12 +1,17 @@
 [package]
-name = "test-fixture"
-version = "0.0.0"
+name = "rinko-rust-analyzer-test-fixture"
+version = "0.373.1"
 rust-version.workspace = true
-description = "Test fixtures for rust-analyzer."
+description = "Test fixtures for rust-analyzer. Of a fork for Rinko, not from rust-analyzer's team."
 
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
+repository = "https://github.com/nokola/rust-analyzer"
+readme = "../../RINKO.md"
+
+[lib]
+name = "ra_ap_test_fixture"
 
 [dependencies]
 hir-expand.workspace = true

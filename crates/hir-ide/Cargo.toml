@@ -1,6 +1,6 @@
 [package]
 name = "rinko-rust-analyzer-hir-ide"
-version = "0.373.0"
+version = "0.373.1"
 repository = "https://github.com/nokola/rust-analyzer"
 readme = "../../RINKO.md"
 description = "The final bits of analysis; Display, extra diagnostics, and tests. Of a fork for Rinko, not from rust-analyzer's team."

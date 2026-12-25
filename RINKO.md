@@ -1,24 +1,38 @@
 # rust-analyzer's crates, for Rinko
 
-[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has three changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
+[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has thirteen changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
 
 ## What is different
 
-All of it is in `hir-ty`, one commit for each, with a test:
+One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (10), one in `hir-expand` (11), and the others in `hir-ty`:
 
 1. **A query uses only solver answers it asked for itself.** Else it isn't made again when an edit changes an answer that another query asked for.
 2. **A specialized `impl` has the associated types of the `impl` it specializes.** Without it `iter().flatten()` has no item type.
 3. **A constant among the arguments is the generic parameter's value**: `vget_lane_u64(vector, 0)` means `vget_lane_u64::<0>(vector)`.
+4. **The bounds of a struct count where its literal is written.** `Flat { iter }` has a parameter `E` that only `where I: Iterator<Item = E>` tells.
+5. **A stable method comes before an unstable one of the same name.** Without it `intersperse()` of `itertools` clashes with the one in `Iterator` that nobody can use yet.
+6. **A type that can't be is not expected of an argument.** Without it `let one: Pin<&mut dyn Debug> = pin!(5)` wants a helper type of `pin!` to hold a bare `dyn Debug`.
+7. **An `impl` for `&mut Local` or `Box<Local>` is found inside of a function**, not only one for `Local`.
+8. **A `cfg` that is off leaves an element out of a macro's list too**: `vec![#[cfg(unix)] 1, 2]` has one element on Windows.
+9. **Of two `macro_rules!` with one name, the last before the call counts.** rust-analyzer takes the last of the file or the block.
+10. **A type that a macro is given is complete.** In `1 as $t << n` with `$t:ty` rust-analyzer reads the `<<` as type arguments, and `rand` gives wrong numbers.
+11. **`stringify!` gives the text that rustc gives**: `http.method`, not `http . method`.
+12. **A closure holds what it uses after `Alias::Variant`** too, where `Alias` is a `type` for an enum.
+13. **`swap_bytes()`, `reverse_bits()` and `black_box()` work in constants**, and so do `to_be_bytes()` and `from_be_bytes()`. The type of `time`'s `Iso8601::DEFAULT` has one.
 
 ## Use it
 
 ```toml
-hir-ty = { package = "rinko-rust-analyzer-hir-ty", version = "=0.373.0" }
+hir-ty = { package = "rinko-rust-analyzer-hir-ty", version = "=0.373.1" }
 base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 ```
 
 | Crate | In place of |
 |---|---|
+| `rinko-rust-analyzer-mbe` | `ra_ap_mbe` |
+| `rinko-rust-analyzer-hir-expand` | `ra_ap_hir_expand` |
+| `rinko-rust-analyzer-test-fixture` | `ra_ap_test_fixture` |
+| `rinko-rust-analyzer-hir-def` | `ra_ap_hir_def` |
 | `rinko-rust-analyzer-hir-ty` | `ra_ap_hir_ty` |
 | `rinko-rust-analyzer-hir-analysis` | `ra_ap_hir-analysis` |
 | `rinko-rust-analyzer-hir-ide` | `ra_ap_hir-ide` |
@@ -27,16 +41,16 @@ base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 | `rinko-rust-analyzer-ide-diagnostics` | `ra_ap_ide_diagnostics` |
 | `rinko-rust-analyzer-load-cargo` | `ra_ap_load-cargo` |
 
-- `0.373.0` is made from `ra_ap_*` 0.0.373. Take all seven in one version, and rust-analyzer's own crates for the rest, in exactly the version they are made from.
+- `0.373.1` is made from `ra_ap_*` 0.0.373. Take all eleven in one version, and rust-analyzer's own crates for the rest, in exactly the version they are made from.
 - The libraries keep their names: the one of `rinko-rust-analyzer-hir-ty` is `ra_ap_hir_ty`.
 
 ## Work on the fork
 
-The branch `rinko-0.373` is rust-analyzer's tag for `ra_ap_*` 0.0.373 (`2026-12-21`), then one commit for each change, then those that only publish. Keep it like that: a change can go to rust-analyzer as it is.
+The branch `rinko-0.373` is rust-analyzer's tag for `ra_ap_*` 0.0.373 (`2026-12-21`), then one commit for each change, and between them those that only publish. Keep the two apart: a change can go to rust-analyzer as it is.
 
-Rust-analyzer's other crates come from crates.io on this branch, so a change in `crates/hir-def` does nothing here.
+Rust-analyzer's other crates come from crates.io on this branch, so a change in `crates/parser` does nothing here. When one is needed there, put the crate into `PUBLISHED` in `rinko/names.py`: the crates that name it have to be there too.
 
-Test a change: `cargo test -p rinko-rust-analyzer-hir-ide`. The tests of `hir-ty` are there.
+Test a change: `cargo test -p rinko-rust-analyzer-hir-ide`. The tests of `hir-ty` are there. Those of `hir-def`, `hir-expand` and `mbe` are in their own crates.
 
 ### Publish the first version
 
@@ -50,9 +64,13 @@ It takes about 25 minutes, because crates.io takes 5 new crates at once, then on
 
 Then give each crate its trusted publisher, so that the next versions need no token: on its page on crates.io, **Settings**, **Trusted Publishing**, **Add**: this repository, `publish-rinko.yml`, environment `crates-io`.
 
+### Publish a crate that is new in the fork
+
+The same rule holds for it: the workflow says so and stops. With the branch on GitHub, run `python3 rinko/publish.py` again. It publishes this crate, and the new version of all others. Then give the crate its trusted publisher.
+
 ### Publish a new version
 
-1. Raise the last number: `python3 rinko/names.py 0.373.1`, then `cargo update --workspace`.
+1. Raise the last number: `python3 rinko/names.py 0.373.2`, then `cargo update --workspace`.
 2. Push. The workflow `publish-rinko` builds the crates, then waits for a person to press **Review deployments** on the run's page.
 3. In Storvald: raise the version in `crates/rinko/Cargo.toml`.
 
@@ -66,23 +84,29 @@ git switch -c rinko-0.380 <the new tag>
 git cherry-pick 2026-12-21..rinko-0.373
 ```
 
-- A clash in one of the three changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
+- A clash in one of the thirteen changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
 - A clash in a `Cargo.toml` or in `Cargo.lock`: take rust-analyzer's file (`git checkout --ours <file>`), then run the two commands below again.
 
 ```sh
 python3 rinko/names.py 0.380.0
 cargo update --workspace
-cargo test -p rinko-rust-analyzer-hir-ide
+cargo test -p rinko-rust-analyzer-hir-ide -p rinko-rust-analyzer-hir-def -p rinko-rust-analyzer-hir-expand -p rinko-rust-analyzer-mbe
 ```
 
-Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday` and `RINKO_ONLY=constants_among_arguments`, each with `cargo test -p rinko --test same_as_rustc`. Write the new version here and in **Use it**, push the branch, and make it the default one.
+Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name` and `RINKO_ONLY=type_fragments`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
+
+Write the new version here and in **Use it**, push the branch, and make it the default one.
 
 ### Try it in Storvald before it is published
 
-Give Storvald's `Cargo.toml` the clone's folder for all seven, and take the lines out again before you commit:
+Give Storvald's `Cargo.toml` the clone's folder for all eleven, and take the lines out again before you commit:
 
 ```toml
 [patch.crates-io]
+rinko-rust-analyzer-mbe = { path = "../rust-analyzer/crates/mbe" }
+rinko-rust-analyzer-hir-expand = { path = "../rust-analyzer/crates/hir-expand" }
+rinko-rust-analyzer-test-fixture = { path = "../rust-analyzer/crates/test-fixture" }
+rinko-rust-analyzer-hir-def = { path = "../rust-analyzer/crates/hir-def" }
 rinko-rust-analyzer-hir-ty = { path = "../rust-analyzer/crates/hir-ty" }
 rinko-rust-analyzer-hir-analysis = { path = "../rust-analyzer/crates/hir-analysis" }
 rinko-rust-analyzer-hir-ide = { path = "../rust-analyzer/crates/hir-ide" }

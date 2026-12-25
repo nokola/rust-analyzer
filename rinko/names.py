@@ -19,7 +19,7 @@ import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPOSITORY = "https://github.com/nokola/rust-analyzer"
-PUBLISHED = ["hir-ty", "hir-analysis", "hir-ide", "hir", "ide-db", "ide-diagnostics", "load-cargo"]
+PUBLISHED = ["mbe", "hir-expand", "test-fixture", "hir-def", "hir-ty", "hir-analysis", "hir-ide", "hir", "ide-db", "ide-diagnostics", "load-cargo"]
 # rust-analyzer publishes these as `ra_ap_base_db`, and all others with the name
 # they have here: `ra_ap_hir-ide` (.github/workflows/autopublish.yaml there).
 WITH_UNDERSCORES = ["base-db", "hir-def", "hir-expand", "hir-ty", "ide-assists", "ide-completion", "ide-db", "ide-diagnostics", "ide-ssr", "proc-macro-api", "proc-macro-srv", "project-model", "test-fixture", "test-utils"]
@@ -52,6 +52,8 @@ def crates_that_need_ours(crates):
 def name_published(text, crate, version):
     """Its `Cargo.toml`."""
     package, rest = re.split(r"(?=\n\[)", text, maxsplit=1)
+    if "\nrepository" not in package:
+        package += "repository.workspace = true\n"
     about = re.search(r'^description = "(.*?)\.*(?: Of a fork for Rinko, not from rust-analyzer\'s team\.)?"$', package, re.MULTILINE)[1]
     for name, value in {
         "name": f'"rinko-rust-analyzer-{crate}"',
@@ -93,6 +95,10 @@ def main():
     version = sys.argv[1]
     crates = {place.parent.name for place in (ROOT / "crates").glob("*/Cargo.toml")}
     needs_ours = crates_that_need_ours(crates)
+    # crates.io would refuse ours: it does not have the one in this repository.
+    missing = sorted((needs_ours - set(PUBLISHED)) & set().union(*map(uses, PUBLISHED)))
+    if missing:
+        sys.exit(f"Put {', '.join(missing)} into PUBLISHED: a crate in it needs that, and that needs one of ours.")
     change(ROOT / "Cargo.toml", lambda text: name_all(text, version, needs_ours))
     for crate in PUBLISHED:
         change(ROOT / "crates" / crate / "Cargo.toml", lambda text: name_published(text, crate, version))

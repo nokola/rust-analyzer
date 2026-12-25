@@ -1,8 +1,9 @@
 [package]
-name = "hir-def"
-version = "0.0.0"
-repository.workspace = true
-description = "Early name and import resolution for rust-analyzer."
+name = "rinko-rust-analyzer-hir-def"
+version = "0.373.1"
+repository = "https://github.com/nokola/rust-analyzer"
+readme = "../../RINKO.md"
+description = "Early name and import resolution for rust-analyzer. Of a fork for Rinko, not from rust-analyzer's team."
 
 authors.workspace = true
 edition.workspace = true
@@ -10,6 +11,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [lib]
+name = "ra_ap_hir_def"
 doctest = false
 
 [dependencies]

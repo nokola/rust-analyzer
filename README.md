@@ -1,6 +1,6 @@
-> **This is a fork, not from rust-analyzer's team.** It has three changes in
-> `hir-ty` that [Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko)
-> needs, and publishes seven crates that have them, `rinko-rust-analyzer-*`.
+> **This is a fork, not from rust-analyzer's team.** It has thirteen changes that
+> [Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) needs, and
+> publishes eleven crates that have them, `rinko-rust-analyzer-*`.
 > [RINKO.md](./RINKO.md) says which changes, how to use the crates and how to
 > take a newer rust-analyzer. For anything else, go to
 > [rust-lang/rust-analyzer](https://github.com/rust-lang/rust-analyzer).

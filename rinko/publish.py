@@ -45,7 +45,7 @@ def upload(name):
         return None
     if again := re.search(r"try again after (.+? GMT)", said):
         return email.utils.parsedate_to_datetime(again[1])
-    sys.exit(f"`{name}` is not published. When that is mended, run this again: it goes on from here.")
+    sys.exit(f"`{name}` is not published. When that is fixed, run this again: it goes on from here.")
 
 
 def wait_until(moment):
