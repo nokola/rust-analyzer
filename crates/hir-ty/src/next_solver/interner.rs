@@ -357,6 +357,8 @@ pub struct DbInterner<'db> {
     pub db: &'db dyn HirDatabase,
     krate: Option<Crate>,
     lang_items: Option<&'db LangItems>,
+    /// Which answers of the solver this interner may use, see [`tls_cache`].
+    cache: tls_cache::CacheId,
 }
 
 // FIXME: very wrong, see https://github.com/rust-lang/rust/pull/144808
@@ -369,16 +371,16 @@ impl<'db> DbInterner<'db> {
     ///
     /// Elaboration is a special kind: it needs lang items (for `Sized`), therefore it needs `new_with()`.
     pub fn new_no_crate(db: &'db dyn HirDatabase) -> Self {
-        // We do not reinit the cache here, since anything accessing the cache needs an InferCtxt,
+        // This needs no cache, since anything accessing the cache needs an InferCtxt,
         // and we panic when trying to construct an InferCtxt for an Interner without a crate.
-        DbInterner { db, krate: None, lang_items: None }
+        DbInterner { db, krate: None, lang_items: None, cache: tls_cache::CacheId::NONE }
     }
 
     pub fn new_with(db: &'db dyn HirDatabase, krate: Crate) -> DbInterner<'db> {
-        tls_cache::reinit_cache(db);
         DbInterner {
             db,
             krate: Some(krate),
+            cache: tls_cache::CacheId::new(),
             // As an approximation, when we call `new_with` we're trait solving, therefore we need the lang items.
             // This is also convenient since here we have a starting crate but not in `new_no_crate`.
             lang_items: Some(hir_def::lang_item::lang_items(db, krate)),
@@ -1017,8 +1019,7 @@ impl<'db> Interner for DbInterner<'db> {
         self,
         f: impl FnOnce(&mut rustc_type_ir::search_graph::GlobalCache<Self>) -> R,
     ) -> R {
-        // We make sure to reinit the cache when constructing the Interner.
-        tls_cache::borrow_assume_valid(self.db, f)
+        tls_cache::with_cache(self.cache, f)
     }
 
     fn canonical_param_env_cache_get_or_insert<R>(
@@ -2309,7 +2310,6 @@ mod tls_db {
             }
 
             let _guard = DbGuard::new(self, db);
-            super::tls_cache::reinit_cache(db);
             op()
         }
 
@@ -2332,14 +2332,10 @@ mod tls_db {
                 #[inline]
                 fn drop(&mut self) {
                     self.state.database.set(self.prev);
-                    if let Some(prev) = self.prev {
-                        super::tls_cache::reinit_cache(unsafe { prev.as_ref() });
-                    }
                 }
             }
 
             let _guard = DbGuard::new(self, db);
-            super::tls_cache::reinit_cache(db);
             op()
         }
 
@@ -2375,67 +2371,79 @@ mod tls_db {
     }
 }
 
+/// The global cache of the trait solver, one for each [`DbInterner`] that solves.
+///
+/// It must not be shared between queries. An entry was computed by reading other queries (the
+/// impls, their where clauses, their associated types...), and whoever takes the entry depends on
+/// all of those too. rustc records that: each entry has a dep node, that `with_cached_task()`
+/// creates and `get_tracked()` reads. salsa has no such anonymous tasks, so a query that takes an
+/// entry another query computed would not depend on anything, and would not be recomputed when an
+/// edit changes the answer.
 mod tls_cache {
-    use crate::db::HirDatabase;
+    use std::cell::RefCell;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use rustc_type_ir::search_graph::GlobalCache;
 
     use super::DbInterner;
-    use base_db::Nonce;
-    use rustc_type_ir::search_graph::GlobalCache;
-    use salsa::Revision;
-    use std::cell::RefCell;
 
-    struct Cache {
-        cache: GlobalCache<DbInterner<'static>>,
-        revision: Revision,
-        db_nonce: Nonce,
-    }
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) struct CacheId(u64);
 
-    impl Cache {
-        const fn default() -> Cache {
-            Cache {
-                cache: GlobalCache::new(),
-                revision: Revision::max(),
-                db_nonce: Nonce::invalid(),
-            }
+    impl CacheId {
+        /// For interners that never solve anything.
+        pub(super) const NONE: CacheId = CacheId(0);
+
+        pub(super) fn new() -> CacheId {
+            static NEXT: AtomicU64 = AtomicU64::new(1);
+            CacheId(NEXT.fetch_add(1, Ordering::Relaxed))
         }
     }
 
-    thread_local! {
-        static GLOBAL_CACHE: RefCell<Cache> = const { RefCell::new(Cache::default()) };
-    }
+    type Cache = GlobalCache<DbInterner<'static>>;
 
-    pub(super) fn reinit_cache(db: &dyn HirDatabase) {
-        GLOBAL_CACHE.with_borrow_mut(|handle| {
-            let (db_nonce, revision) = db.nonce_and_revision();
-            if handle.revision != revision || db_nonce != handle.db_nonce {
-                *handle = Cache { cache: GlobalCache::default(), revision, db_nonce };
-            }
-        })
+    /// While a query solves, it can call other queries that solve. More nesting than this is rare,
+    /// and only costs the outermost queries their entries.
+    const MAX_CACHES: usize = 16;
+
+    thread_local! {
+        /// The caches of the queries that are currently solving, the innermost last, and some that
+        /// belong to finished queries: we drop those once we go back to an outer query.
+        static CACHES: RefCell<Vec<(CacheId, Cache)>> = const { RefCell::new(Vec::new()) };
     }
 
     #[inline]
-    pub(super) fn borrow_assume_valid<'db, T>(
-        db: &'db dyn HirDatabase,
+    pub(super) fn with_cache<'db, T>(
+        id: CacheId,
         f: impl FnOnce(&mut GlobalCache<DbInterner<'db>>) -> T,
     ) -> T {
-        if cfg!(debug_assertions) {
-            let get_state =
-                || GLOBAL_CACHE.with_borrow(|handle| (handle.db_nonce, handle.revision));
-            let old_state = get_state();
-            reinit_cache(db);
-            let new_state = get_state();
-            assert_eq!(old_state, new_state, "you assumed the cache is valid!");
-        }
-
-        GLOBAL_CACHE.with_borrow_mut(|handle| {
-            // SAFETY: No idea
+        CACHES.with_borrow_mut(|caches| {
+            if caches.last().is_none_or(|(last, _)| *last != id) {
+                switch_to(caches, id);
+            }
+            let (_, cache) = caches.last_mut().unwrap();
+            // SAFETY: Only interners with this ID access this cache. They are all copies of one
+            // `DbInterner<'db>`, so everything in the cache has the lifetime `'db`.
             f(unsafe {
                 std::mem::transmute::<
                     &mut GlobalCache<DbInterner<'static>>,
                     &mut GlobalCache<DbInterner<'db>>,
-                >(&mut handle.cache)
+                >(cache)
             })
         })
+    }
+
+    #[cold]
+    fn switch_to(caches: &mut Vec<(CacheId, Cache)>, id: CacheId) {
+        match caches.iter().rposition(|(it, _)| *it == id) {
+            Some(idx) => caches.truncate(idx + 1),
+            None => {
+                if caches.len() == MAX_CACHES {
+                    caches.remove(0);
+                }
+                caches.push((id, GlobalCache::new()));
+            }
+        }
     }
 
     /// Clears the thread-local trait solver cache.
@@ -2443,7 +2451,7 @@ mod tls_cache {
     /// Should be called before getting memory usage estimations, as the solver cache
     /// is per-revision and usually should be excluded from estimations.
     pub fn clear_tls_solver_cache() {
-        GLOBAL_CACHE.with_borrow_mut(|handle| *handle = Cache::default());
+        CACHES.with_borrow_mut(Vec::clear);
     }
 }
 

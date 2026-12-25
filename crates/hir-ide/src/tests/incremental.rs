@@ -4,7 +4,12 @@ use hir_def::{DefWithBodyId, ModuleDefId, expr_store::Body, hir::Expr};
 use salsa::EventKind;
 use test_fixture::{ChangeFixture, WithFixture};
 
-use crate::{InferenceResult, method_resolution::TraitImpls, test_db::TestDB};
+use crate::{
+    InferenceResult,
+    display::{DisplayTarget, HirDisplay},
+    method_resolution::TraitImpls,
+    test_db::TestDB,
+};
 
 use super::visit_module;
 
@@ -782,6 +787,45 @@ fn example(x: dep::S) -> u32 { x.method() }
     db.set_file_text(dep, &dep_text);
     // Removing the last impl must clear the trait's index entry.
     check(&db, false, 1);
+}
+
+#[test]
+fn changing_assoc_type_updates_all_functions_that_normalize_it() {
+    let fixture = "
+//- /lib.rs
+trait Trait { type Assoc; }
+struct S;
+impl Trait for S { type Assoc = u8; }
+fn foo(it: <S as Trait>::Assoc) -> <S as Trait>::Assoc { it }
+fn bar(it: <S as Trait>::Assoc) -> <S as Trait>::Assoc { it }
+";
+    let (mut db, file_id) = TestDB::with_single_file(fixture);
+    let file_id = file_id.file_id(&db);
+    let assert_types = |db: &TestDB, expected: &str| {
+        crate::attach_db(db, || {
+            let module = db.module_for_file(file_id);
+            let mut functions = Vec::new();
+            visit_module(db, module.def_map(db), module, &mut |def| {
+                if let ModuleDefId::FunctionId(it) = def {
+                    functions.push(it);
+                }
+            });
+            assert_eq!(functions.len(), 2);
+            // The solver answers the same question for all functions.
+            for function in functions {
+                let body = Body::of(db, function.into());
+                let ty =
+                    InferenceResult::of(db, function).type_of_expr_with_adjust(body.root_expr());
+                let display_target = DisplayTarget::from_crate(db, module.krate(db));
+                assert_eq!(ty.unwrap().display_test(db, display_target).to_string(), expected);
+            }
+        });
+    };
+    assert_types(&db, "u8");
+
+    let text = db.file_text(file_id).text(&db).replace("u8", "u32");
+    db.set_file_text(file_id, &text);
+    assert_types(&db, "u32");
 }
 
 #[test]
