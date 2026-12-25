@@ -11,6 +11,7 @@ env:
 
 jobs:
   coverage:
+    if: github.repository == 'rust-lang/rust-analyzer'
     runs-on: ubuntu-latest
     env:
       RUSTC_BOOTSTRAP: 1
