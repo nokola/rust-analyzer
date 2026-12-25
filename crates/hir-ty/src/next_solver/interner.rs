@@ -32,8 +32,8 @@ use rustc_type_ir::{
     error::TypeError,
     fast_reject,
     inherent::{
-        self, Const as _, GenericArgs as _, GenericsOf, IntoKind, SliceLike as _, Span as _,
-        Ty as _,
+        self, AdtDef as _, Const as _, GenericArgs as _, GenericsOf, IntoKind, SliceLike as _,
+        Span as _, Ty as _,
     },
     lang_items::{SolverAdtLangItem, SolverProjectionLangItem, SolverTraitLangItem},
     solve::{AdtDestructorKind, SizedTraitKind},
@@ -1468,29 +1468,43 @@ impl<'db> Interner for DbInterner<'db> {
                 })
                 .clone()
         };
+        // An impl for `&mut Local` or `Box<Local>` is in a block of `Local` too.
+        let mut local_ty = self_ty;
+        loop {
+            local_ty = match local_ty.kind() {
+                TyKind::Ref(_, inner, _) => inner,
+                TyKind::Adt(adt, args) if adt.is_fundamental() && !args.is_empty() => {
+                    args.type_at(0)
+                }
+                _ => break,
+            };
+        }
+        let type_def =
+            fast_reject::simplify_type(self, local_ty, fast_reject::TreatParams::AsRigid)
+                .and_then(|simp| simp.def());
+        let type_block = type_def.and_then(|def_id| {
+            let module = match def_id {
+                SolverDefId::AdtId(AdtId::StructId(id)) => id.module(self.db),
+                SolverDefId::AdtId(AdtId::EnumId(id)) => id.module(self.db),
+                SolverDefId::AdtId(AdtId::UnionId(id)) => id.module(self.db),
+                SolverDefId::TraitId(id) => id.module(self.db),
+                SolverDefId::TypeAliasId(id) => id.module(self.db),
+                SolverDefId::ConstId(_)
+                | SolverDefId::FunctionId(_)
+                | SolverDefId::ImplId(_)
+                | SolverDefId::BuiltinDeriveImplId(_)
+                | SolverDefId::StaticId(_)
+                | SolverDefId::InternedClosureId(_)
+                | SolverDefId::InternedCoroutineId(_)
+                | SolverDefId::InternedCoroutineClosureId(_)
+                | SolverDefId::InternedOpaqueTyId(_)
+                | SolverDefId::EnumVariantId(_)
+                | SolverDefId::AnonConstId(_)
+                | SolverDefId::Ctor(_) => return None,
+            };
+            module.block(self.db)
+        });
         let mut consider_impls_for_simplified_type = |simp: SimplifiedType<'_>| {
-            let type_block = simp.def().and_then(|def_id| {
-                let module = match def_id {
-                    SolverDefId::AdtId(AdtId::StructId(id)) => id.module(self.db),
-                    SolverDefId::AdtId(AdtId::EnumId(id)) => id.module(self.db),
-                    SolverDefId::AdtId(AdtId::UnionId(id)) => id.module(self.db),
-                    SolverDefId::TraitId(id) => id.module(self.db),
-                    SolverDefId::TypeAliasId(id) => id.module(self.db),
-                    SolverDefId::ConstId(_)
-                    | SolverDefId::FunctionId(_)
-                    | SolverDefId::ImplId(_)
-                    | SolverDefId::BuiltinDeriveImplId(_)
-                    | SolverDefId::StaticId(_)
-                    | SolverDefId::InternedClosureId(_)
-                    | SolverDefId::InternedCoroutineId(_)
-                    | SolverDefId::InternedCoroutineClosureId(_)
-                    | SolverDefId::InternedOpaqueTyId(_)
-                    | SolverDefId::EnumVariantId(_)
-                    | SolverDefId::AnonConstId(_)
-                    | SolverDefId::Ctor(_) => return None,
-                };
-                module.block(self.db)
-            });
             TraitImpls::for_each_crate_and_block_trait_and_type(
                 self.db,
                 in_self_and_deps(),

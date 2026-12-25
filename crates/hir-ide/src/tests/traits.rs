@@ -3961,6 +3961,40 @@ fn test() {
 }
 
 #[test]
+fn local_impl_for_pointer_to_local_type() {
+    check_types(
+        r#"
+trait Trait<T> {
+    fn foo(self) -> T;
+}
+#[fundamental]
+struct Box<T>(T);
+
+fn test() {
+    struct S;
+    impl Trait<u32> for &S {
+        fn foo(self) -> u32 { 0 }
+    }
+    impl Trait<u64> for &mut S {
+        fn foo(self) -> u64 { 0 }
+    }
+    impl Trait<i32> for Box<S> {
+        fn foo(self) -> i32 { 0 }
+    }
+
+    let mut s = S;
+    (&s).foo();
+ // ^^^^^^^^^^ u32
+    (&mut s).foo();
+ // ^^^^^^^^^^^^^^ u64
+    Box(s).foo();
+ // ^^^^^^^^^^^^ i32
+}
+"#,
+    );
+}
+
+#[test]
 fn foreign_trait_with_local_trait_impl() {
     check(
         r#"
