@@ -1,5 +1,5 @@
 """Gives the crates that this fork publishes their names and versions, in the
-`Cargo.toml` files.
+`Cargo.toml` files, and rust-analyzer's license texts, which each package needs.
 
     python3 rinko/names.py 0.373.0
 
@@ -13,6 +13,7 @@ repository. Run twice, it changes nothing.
 
 import pathlib
 import re
+import shutil
 import sys
 import tomllib
 
@@ -95,6 +96,8 @@ def main():
     change(ROOT / "Cargo.toml", lambda text: name_all(text, version, needs_ours))
     for crate in PUBLISHED:
         change(ROOT / "crates" / crate / "Cargo.toml", lambda text: name_published(text, crate, version))
+        for text in ("LICENSE-APACHE", "LICENSE-MIT"):
+            shutil.copyfile(ROOT / text, ROOT / "crates" / crate / text)
 
 
 main()
