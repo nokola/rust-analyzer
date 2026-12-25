@@ -6,7 +6,7 @@ use rustc_type_ir::{
     relate::Relate,
 };
 
-use super::interner::DbInterner;
+use super::{FnSigKind, interner::DbInterner};
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Safety {
@@ -47,6 +47,35 @@ impl<'db> rustc_type_ir::inherent::Safety<DbInterner<'db>> for Safety {
     fn unsafe_mode() -> Self {
         Safety::Unsafe
     }
+}
+
+/// Whether safe functions with this ABI implement the `Fn` traits. It is rustc's
+/// `ExternAbi::is_fn_trait_compatible()`, which `ra-ap-rustc_abi` does not have yet.
+fn is_fn_trait_compatible(abi: ExternAbi) -> bool {
+    !matches!(
+        abi,
+        ExternAbi::RustCall
+            | ExternAbi::RustInvalid
+            | ExternAbi::Unadjusted
+            | ExternAbi::Custom
+            | ExternAbi::GpuKernel
+            | ExternAbi::PtxKernel
+            | ExternAbi::AvrInterrupt
+            | ExternAbi::AvrNonBlockingInterrupt
+            | ExternAbi::Msp430Interrupt
+            | ExternAbi::RiscvInterruptM
+            | ExternAbi::RiscvInterruptS
+            | ExternAbi::X86Interrupt
+    )
+}
+
+/// The signature as the solver has to see it to find the `Fn` traits of a function.
+///
+/// Needed because the solver gives them only to functions with the ABI `Rust`, as rustc did
+/// before 1.101. FIXME: Remove this when `ra-ap-rustc_next_trait_solver` asks
+/// `ExternAbi::is_fn_trait_compatible()`.
+pub(super) fn fn_sig_kind_for_fn_traits(kind: FnSigKind<'_>) -> FnSigKind<'_> {
+    if is_fn_trait_compatible(kind.abi()) { kind.set_abi(ExternAbi::Rust) } else { kind }
 }
 
 impl<'db> TypeVisitable<DbInterner<'db>> for ExternAbi {

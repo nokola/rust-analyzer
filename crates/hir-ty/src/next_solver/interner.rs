@@ -51,9 +51,10 @@ use crate::{
         Ctor, FnSig, FreeConstAliasId, FreeTermAliasId, FreeTyAliasId, FxIndexMap,
         GeneralConstIdWrapper, ImplOrTraitAssocConstId, ImplOrTraitAssocTermId,
         ImplOrTraitAssocTyId, InherentAssocConstId, InherentAssocTermId, InherentAssocTyId,
-        LateParamRegion, OpaqueTyIdWrapper, OpaqueTypeKey, RegionAssumptions, ScalarInt,
+        LateParamRegion, OpaqueTyIdWrapper, OpaqueTypeKey, PolyFnSig, RegionAssumptions, ScalarInt,
         SimplifiedType, SolverContext, SolverDefIds, TermId, TraitAssocConstId, TraitAssocTermId,
         TraitAssocTyId, TraitIdWrapper, TypeAliasIdWrapper, UnevaluatedConst, UnevaluatedConstKind,
+        abi::fn_sig_kind_for_fn_traits,
         util::{ItemBounds, impl_super_outlives},
     },
 };
@@ -400,6 +401,19 @@ impl<'db> DbInterner<'db> {
             Note: you might have called `DbInterner::new_no_crate()` \
             where you should've called `DbInterner::new_with()`",
         )
+    }
+
+    /// Whether it is `Fn`, `FnMut`, `FnOnce` or one of the async ones. An interner without a
+    /// crate, which solves nothing, doesn't know.
+    pub(super) fn is_fn_trait(self, def_id: TraitIdWrapper) -> bool {
+        use SolverTraitLangItem::*;
+        let lang_item = self.lang_items.and_then(|it| it.get_reverse_solver_trait(def_id.0));
+        matches!(lang_item, Some(Fn | FnMut | FnOnce | AsyncFn | AsyncFnMut | AsyncFnOnce))
+    }
+
+    /// The signature that is written at the function.
+    pub fn fn_sig(self, def_id: CallableIdWrapper) -> EarlyBinder<Self, PolyFnSig<'db>> {
+        self.db.callable_item_signature(def_id.0)
     }
 
     #[inline]
@@ -1238,11 +1252,18 @@ impl<'db> Interner for DbInterner<'db> {
         false
     }
 
+    /// Only for the solver, which reads it to find the `Fn` traits: for its ABI see
+    /// [`fn_sig_kind_for_fn_traits()`]. All others call [`DbInterner::fn_sig()`].
     fn fn_sig(
         self,
         def_id: Self::FunctionId,
     ) -> EarlyBinder<Self, rustc_type_ir::Binder<Self, rustc_type_ir::FnSig<Self>>> {
-        self.db().callable_item_signature(def_id.0)
+        DbInterner::fn_sig(self, def_id).map_bound(|sig| {
+            sig.map_bound(|sig| FnSig {
+                fn_sig_kind: fn_sig_kind_for_fn_traits(sig.fn_sig_kind),
+                ..sig
+            })
+        })
     }
 
     fn coroutine_movability(self, def_id: Self::CoroutineId) -> rustc_ast_ir::Movability {

@@ -5525,3 +5525,67 @@ fn foo() {
     "#,
     );
 }
+
+#[test]
+fn safe_functions_of_any_abi_implement_fn_traits() {
+    check_types(
+        r#"
+//- minicore: fn, async_fn, coerce_unsized
+fn call<R>(_: impl Fn(&i32) -> R) -> R { loop {} }
+fn call_mut<R>(_: impl FnMut(i32) -> R) -> R { loop {} }
+fn call_once<A, R>(_: impl FnOnce(A) -> R) -> R { loop {} }
+
+extern "C" fn item(_: &i32) -> u8 { loop {} }
+extern "system" fn generic<T>(_: T) -> T { loop {} }
+unsafe extern "C" fn not_safe(_: &i32) -> u8 { loop {} }
+
+fn foo(
+    pointer: extern "C" fn(&i32) -> u8,
+    by_value: extern "sysv64" fn(i32) -> u16,
+    interrupt: extern "x86-interrupt" fn(i32) -> u16,
+) {
+    call(item);
+  //^^^^^^^^^^ u8
+    call(pointer);
+  //^^^^^^^^^^^^^ u8
+    call(&pointer);
+  //^^^^^^^^^^^^^^ u8
+    call_mut(by_value);
+  //^^^^^^^^^^^^^^^^^^ u16
+    call_mut(generic::<i32>);
+  //^^^^^^^^^^^^^^^^^^^^^^^^ i32
+    call_once(by_value);
+  //^^^^^^^^^^^^^^^^^^^ u16
+    call(not_safe);
+  //^^^^^^^^^^^^^^ {unknown}
+    call_mut(interrupt);
+  //^^^^^^^^^^^^^^^^^^^ {unknown}
+
+    let same = generic as extern "system" fn(i32) -> i32;
+      //^^^^ extern "system" fn(i32) -> i32
+    let object: &dyn Fn(&i32) -> u8 = &pointer;
+    let object: &dyn Fn(&i32) -> u8 = &item;
+}
+    "#,
+    );
+}
+
+#[test]
+fn async_fn_traits_of_functions_of_any_abi() {
+    check_types(
+        r#"
+//- minicore: async_fn, future
+struct Fut;
+impl core::future::Future for Fut { type Output = u8; }
+extern "C" fn item(_: i32) -> Fut { loop {} }
+fn call<R>(_: impl AsyncFn(i32) -> R) -> R { loop {} }
+
+fn foo(pointer: extern "C" fn(i32) -> Fut) {
+    call(item);
+  //^^^^^^^^^^ u8
+    call(pointer);
+  //^^^^^^^^^^^^^ u8
+}
+    "#,
+    );
+}

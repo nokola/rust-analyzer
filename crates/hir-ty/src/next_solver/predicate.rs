@@ -20,7 +20,10 @@ use crate::next_solver::{
     impl_stored_interned_slice, interned_slice,
 };
 
-use super::{Binder, BoundVarKinds, DbInterner, Region, Ty};
+use super::{
+    AliasTermKind, Binder, BoundVarKinds, DbInterner, FnHeader, Region, Ty, TyKind,
+    abi::fn_sig_kind_for_fn_traits,
+};
 
 pub type BoundExistentialPredicate<'db> = Binder<'db, ExistentialPredicate<'db>>;
 
@@ -198,7 +201,8 @@ const _: () = {
 };
 
 impl<'db> Predicate<'db> {
-    pub fn new(_interner: DbInterner<'db>, kind: Binder<'db, PredicateKind<'db>>) -> Self {
+    pub fn new(interner: DbInterner<'db>, kind: Binder<'db, PredicateKind<'db>>) -> Self {
+        let kind = kind.map_bound(|kind| for_fn_traits(interner, kind));
         let kind = unsafe {
             std::mem::transmute::<
                 Binder<'db, PredicateKind<'db>>,
@@ -245,6 +249,41 @@ impl<'db> Predicate<'db> {
 
         Some(Predicate::new(interner, kind))
     }
+}
+
+/// `extern "C" fn(): Fn()` as `fn(): Fn()`, because the solver reads the ABI of a function
+/// pointer in its type: see [`fn_sig_kind_for_fn_traits()`].
+fn for_fn_traits<'db>(
+    interner: DbInterner<'db>,
+    predicate: PredicateKind<'db>,
+) -> PredicateKind<'db> {
+    let of_rust = |self_ty: Ty<'db>| -> Option<Ty<'db>> {
+        let TyKind::FnPtr(sig, header) = self_ty.kind() else { return None };
+        let fn_sig_kind = fn_sig_kind_for_fn_traits(header.fn_sig_kind);
+        (fn_sig_kind != header.fn_sig_kind)
+            .then(|| Ty::new(interner, TyKind::FnPtr(sig, FnHeader { fn_sig_kind })))
+    };
+    match predicate {
+        PredicateKind::Clause(ClauseKind::Trait(it)) => {
+            if let Some(self_ty) = of_rust(it.self_ty())
+                && interner.is_fn_trait(it.def_id())
+            {
+                let it = it.with_replaced_self_ty(interner, self_ty);
+                return PredicateKind::Clause(ClauseKind::Trait(it));
+            }
+        }
+        PredicateKind::NormalizesTo(it) => {
+            if let AliasTermKind::ProjectionTy { .. } = it.alias.kind
+                && let Some(self_ty) = of_rust(it.alias.self_ty())
+                && interner.is_fn_trait(it.alias.trait_def_id(interner))
+            {
+                let alias = it.alias.with_replaced_self_ty(interner, self_ty);
+                return PredicateKind::NormalizesTo(NormalizesTo { alias, ..it });
+            }
+        }
+        _ => {}
+    }
+    predicate
 }
 
 impl<'db> std::fmt::Debug for Predicate<'db> {

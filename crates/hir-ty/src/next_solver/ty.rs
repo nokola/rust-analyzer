@@ -602,6 +602,14 @@ impl<'db> Ty<'db> {
         references_only_ty_error(&self)
     }
 
+    /// The signature of a function or a function pointer, as it is written there.
+    pub fn fn_sig(self, interner: DbInterner<'db>) -> Binder<'db, FnSig<'db>> {
+        match self.kind() {
+            TyKind::FnDef(..) | TyKind::FnPtr(..) => self.callable_sig(interner).unwrap(),
+            kind => kind.fn_sig(interner),
+        }
+    }
+
     pub fn callable_sig(self, interner: DbInterner<'db>) -> Option<Binder<'db, FnSig<'db>>> {
         match self.kind() {
             TyKind::FnDef(callable, args) => {
