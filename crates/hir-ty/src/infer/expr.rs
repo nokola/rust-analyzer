@@ -19,7 +19,7 @@ use hir_expand::name::Name;
 use rustc_ast_ir::Mutability;
 use rustc_hash::FxHashMap;
 use rustc_type_ir::{
-    InferTy, Interner,
+    InferTy, Interner, TypeVisitableExt,
     inherent::{IntoKind, Ty as _},
 };
 use stdx::never;
@@ -29,15 +29,16 @@ use crate::{
     Adjust, Adjustment, CallableDefId, Rawness, Span,
     consteval::literal_ty,
     infer::{AllowTwoPhase, BreakableKind, coerce::CoerceMany, find_continuable, pat::PatOrigin},
-    lower::lower_mutability,
+    lower::{GenericPredicates, lower_mutability},
     method_resolution::{self, CandidateId, MethodCallee, MethodError},
     next_solver::{
-        ClauseKind, FnSig, Ty, TyKind, TypeError,
+        ClauseKind, FnSig, Ty, TyKind, TypeError, Unnormalized,
         infer::{
             BoundRegionConversionTime, InferOk,
             traits::{Obligation, ObligationCause},
         },
         obligation_ctxt::ObligationCtxt,
+        util::clauses_as_obligations,
     },
 };
 
@@ -968,6 +969,28 @@ impl<'db> InferenceContext<'db> {
 
         self.require_type_is_sized(adt_ty, expr.into());
         adt_ty
+    }
+
+    /// Requires the bounds of each ADT in the type.
+    ///
+    /// FIXME(next-solver): `ClauseKind::WellFormed` should do that, but for it every type is
+    /// well-formed.
+    fn require_bounds_of_adts(&self, ocx: &mut ObligationCtxt<'_, 'db>, expr: ExprId, ty: Ty<'db>) {
+        let ty = self.table.infer_ctxt.resolve_vars_if_possible(ty);
+        for ty in ty.walk().filter_map(|arg| arg.ty()) {
+            if let TyKind::Adt(adt, args) = ty.kind()
+                && !ty.has_escaping_bound_vars()
+            {
+                let bounds = GenericPredicates::query_all(self.db, adt.def_id().into());
+                ocx.register_obligations(clauses_as_obligations(
+                    bounds
+                        .iter_instantiated(self.interner(), args.as_slice())
+                        .map(Unnormalized::skip_norm_wip),
+                    ObligationCause::new(expr),
+                    self.table.param_env,
+                ));
+            }
+        }
     }
 
     fn check_record_expr_fields(
@@ -1974,6 +1997,7 @@ impl<'db> InferenceContext<'db> {
                                 self.table.param_env,
                                 ClauseKind::WellFormed(ty.into()),
                             ));
+                            self.require_bounds_of_adts(&mut ocx, call_expr, ty);
                         }
 
                         if !ocx.try_evaluate_obligations().is_empty() {

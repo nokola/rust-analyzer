@@ -1148,3 +1148,26 @@ fn main() {
 "#,
     );
 }
+
+#[test]
+fn no_expectation_of_ill_formed_argument() {
+    check_no_mismatches(
+        r#"
+//- minicore: coerce_unsized, dispatch_from_dyn, fmt
+use core::fmt::Debug;
+
+struct Holder<T> { value: T }
+struct Held<P>(P);
+
+impl<P: core::ops::CoerceUnsized<U>, U> core::ops::CoerceUnsized<Held<U>> for Held<P> {}
+
+fn hold<T>(holder: &mut Holder<T>) -> Held<&mut T> { loop {} }
+
+fn main() {
+    let mut holder = Holder { value: 5 };
+    let _: Held<&mut dyn Debug> = hold(&mut holder);
+                               // ^^^^^^^^^^^^^^^^^ type: Held<&'? mut i32>
+}
+    "#,
+    );
+}
