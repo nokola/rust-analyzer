@@ -5,7 +5,9 @@ use std::{cell::RefCell, convert::Infallible, ops::ControlFlow};
 
 use base_db::FxIndexMap;
 use hir_def::{
-    AssocItemId, FunctionId, GenericParamId, ImplId, ItemContainerId, TraitId,
+    AssocItemId, AttrDefId, FunctionId, GenericParamId, HasModule, ImplId, ItemContainerId,
+    TraitId,
+    attrs::AttrFlags,
     hir::generics::GenericParams,
     signatures::{FunctionSignature, TraitFlags, TraitSignature},
 };
@@ -256,7 +258,11 @@ struct MethodAutoderefBadTy<'db> {
 impl<'a, 'db> MethodResolutionContext<'a, 'db> {
     #[instrument(level = "debug", skip(self))]
     pub fn probe_for_name(&self, mode: Mode, item_name: Name, self_ty: Ty<'db>) -> PickResult<'db> {
-        self.probe_op(mode, self_ty, ProbeForNameChoice { private_candidate: None, item_name })
+        self.probe_op(
+            mode,
+            self_ty,
+            ProbeForNameChoice { private_candidate: None, item_name, skips_unstable: true },
+        )
     }
 
     #[instrument(level = "debug", skip(self))]
@@ -573,6 +579,9 @@ struct ProbeForNameChoice<'db> {
 
     /// Some(candidate) if there is a private candidate
     private_candidate: Option<Pick<'db>>,
+
+    /// Whether items of other crates are left out when their feature is not enabled.
+    skips_unstable: bool,
 }
 
 impl<'db> ProbeChoice<'db> for ProbeForNameChoice<'db> {
@@ -612,6 +621,10 @@ impl<'db> ProbeChoice<'db> for ProbeForNameChoice<'db> {
                 this.collapse_candidates_to_trait_pick(self_ty, &applicable_candidates)
         {
             return ControlFlow::Break(Ok(pick));
+        }
+
+        if this.choice.skips_unstable {
+            applicable_candidates.retain(|candidate| !this.is_denied_as_unstable(candidate.item));
         }
 
         if applicable_candidates.len() > 1 {
@@ -1162,7 +1175,25 @@ impl<'a, 'db> ProbeContext<'a, 'db, ProbeForNameChoice<'db>> {
     }
 
     fn pick_core(&mut self) -> Option<PickResult<'db>> {
+        // Pick stable methods only first, and consider unstable candidates if not found.
+        self.choice.skips_unstable = true;
+        if let Some(pick) = self.pick_all_method().break_value() {
+            return Some(pick);
+        }
+        self.choice.skips_unstable = false;
         self.pick_all_method().break_value()
+    }
+
+    fn is_denied_as_unstable(&self, item: CandidateId) -> bool {
+        let def: AttrDefId = match item {
+            CandidateId::FunctionId(id) => id.into(),
+            CandidateId::ConstId(id) => id.into(),
+        };
+        // Only the cross-crate scenario matters when checking unstable APIs.
+        def.krate(self.db()) != self.ctx.resolver.krate()
+            && AttrFlags::query(self.db(), def)
+                .unstable_feature(self.db(), def)
+                .is_some_and(|feature| !self.ctx.features.is_enabled(&feature))
     }
 
     /// Check for cases where arbitrary self types allows shadowing

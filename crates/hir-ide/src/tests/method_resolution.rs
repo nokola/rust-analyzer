@@ -2281,3 +2281,69 @@ impl UnrelatedTrait for &'_ MissingType {}
 "#,
     );
 }
+
+#[test]
+fn unstable_method_does_not_conflict_with_stable_one() {
+    check_types(
+        r#"
+//- /main.rs crate:main deps:dep
+use dep::{Iterator, Letters};
+
+trait Itertools: Iterator {
+    fn intersperse(&self) -> u32 { 0 }
+}
+impl<T: Iterator> Itertools for T {}
+
+fn main() {
+    Letters.intersperse();
+  //^^^^^^^^^^^^^^^^^^^^^ u32
+}
+
+//- /dep.rs crate:dep
+pub struct Letters;
+
+pub trait Iterator {
+    #[unstable(feature = "iter_intersperse", issue = "none")]
+    fn intersperse(&self) -> u8 { 0 }
+}
+impl Iterator for Letters {}
+    "#,
+    );
+}
+
+#[test]
+fn unstable_method_is_found() {
+    check_types(
+        r#"
+//- /with_feature.rs crate:with_feature deps:dep
+#![feature(letters)]
+
+trait Other { fn letters(&self) -> u32 { 0 } }
+impl Other for dep::Letters {}
+
+fn main() {
+    dep::Letters.letters();
+  //^^^^^^^^^^^^^^^^^^^^^^ u8
+}
+
+//- /without_feature.rs crate:without_feature deps:dep
+fn main() {
+    dep::Letters.letters();
+  //^^^^^^^^^^^^^^^^^^^^^^ u8
+}
+
+//- /dep.rs crate:dep
+pub struct Letters;
+
+impl Letters {
+    #[unstable(feature = "letters", issue = "none")]
+    pub fn letters(&self) -> u8 { 0 }
+
+    pub fn first(&self) -> u8 {
+        self.letters()
+      //^^^^^^^^^^^^^^ u8
+    }
+}
+    "#,
+    );
+}
