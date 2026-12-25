@@ -654,3 +654,29 @@ fn fun(wrapper: Wrapper) {
         expect!["319..411;206..213;350..357,391..398 ByValue wrapper Wrapper"],
     );
 }
+
+#[test]
+fn after_variant_of_type_alias() {
+    check_closure_captures(
+        r#"
+//- minicore:copy, fn
+struct NonCopy;
+enum Either<T> { Left(T), Right }
+type Alias = Either<i32>;
+
+fn consume(_: NonCopy) {}
+
+fn main() {
+    let a = 1;
+    let b = NonCopy;
+    let closure = || {
+        let _ = (Alias::Right, Alias::Left(a));
+        consume(b);
+    };
+}
+    "#,
+        expect![[r#"
+            170..248;124..125;218..219 ByRef(Immutable) a &'<erased> i32
+            170..248;139..140;239..240 ByValue b NonCopy"#]],
+    );
+}
