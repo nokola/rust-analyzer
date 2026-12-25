@@ -400,14 +400,18 @@ impl<'db> InferenceContext<'db> {
 
             if let Some(const_arg) = fn_generic_args.get(const_idx).and_then(|it| it.konst())
                 && let ConstKind::Infer(_) = const_arg.kind()
+                && let Some(&param) = const_params.get(const_idx)
             {
-                // Instantiate the generic arg with an error type, to prevent errors from it.
-                // FIXME: Actually lower the expression as const.
+                // As in rustc, the argument becomes an anon const that is the generic argument.
+                let param_ty = self.db.const_param_ty(param);
+                let value = self.create_anon_const(args[arg_idx as usize], param_ty);
                 _ = self
                     .table
                     .at(&ObligationCause::dummy())
-                    .eq(self.types.consts.error, const_arg)
+                    .eq(value, const_arg)
                     .map(|infer_ok| self.table.register_infer_ok(infer_ok));
+                // The anon const is a body of its own, and infers the types of its expressions.
+                continue;
             }
 
             let expected = if let Some(&const_param) = const_params.get(const_idx) {
@@ -417,7 +421,6 @@ impl<'db> InferenceContext<'db> {
             };
 
             self.infer_expr(args[arg_idx as usize], &expected, ExprIsRead::Yes);
-            // FIXME: evaluate and unify with the const
         }
         legacy_const_generics_indices.sort_unstable();
         legacy_const_generics_indices

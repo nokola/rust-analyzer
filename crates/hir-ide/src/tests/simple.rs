@@ -3336,6 +3336,23 @@ fn f() {
 }
 
 #[test]
+fn legacy_const_generics_are_generic_args() {
+    check_types(
+        r#"
+#[rustc_legacy_const_generics(0, 2)]
+fn mixed<const N1: usize, const N2: bool>(a: u8) -> [u8; N1] { loop {} }
+
+fn f<const N: usize>() {
+    mixed(4, 1, true);
+  //^^^^^^^^^^^^^^^^^ [u8; 4]
+    mixed(N, 1, true);
+  //^^^^^^^^^^^^^^^^^ [u8; N]
+}
+    "#,
+    );
+}
+
+#[test]
 fn destructuring_assignment_slice() {
     check_types(
         r#"
