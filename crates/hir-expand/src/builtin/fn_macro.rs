@@ -18,7 +18,10 @@ use syntax_bridge::syntax_node_to_token_tree;
 
 use crate::{
     EditionedFileId, ExpandError, ExpandResult, MacroCallId,
-    builtin::quote::{WithDelimiter, dollar_crate},
+    builtin::{
+        quote::{WithDelimiter, dollar_crate},
+        stringify::stringify,
+    },
     hygiene::{span_with_call_site_ctxt, span_with_def_site_ctxt},
     name,
     tt::{self, DelimSpan, TtElement, TtIter},
@@ -192,10 +195,10 @@ fn stringify_expand(
     tt: &tt::TopSubtree,
     span: Span,
 ) -> ExpandResult<tt::TopSubtree> {
-    let pretty = ::tt::pretty(tt.token_trees());
+    let text = stringify(tt.token_trees());
 
     let expanded = quote! {span =>
-        #pretty
+        #text
     };
 
     ExpandResult::ok(expanded)

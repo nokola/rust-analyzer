@@ -126,6 +126,36 @@ fn main() {
 }
 
 #[test]
+fn test_stringify_spaces() {
+    check(
+        r#"
+#[rustc_builtin_macro]
+macro_rules! stringify {() => {}}
+macro_rules! m {
+    ($($i:ident).+, $e:expr) => { stringify!($($i).+ = $e) };
+}
+
+fn main() {
+    stringify!(a+b ,c&&!d, x.y, f (3), &'a  [u8], Vec<u8>, {1}, { 1 });
+    m!(a.b, 1+2);
+}
+"#,
+        expect![[r##"
+#[rustc_builtin_macro]
+macro_rules! stringify {() => {}}
+macro_rules! m {
+    ($($i:ident).+, $e:expr) => { stringify!($($i).+ = $e) };
+}
+
+fn main() {
+    "a+b,c&&!d, x.y, f(3), &\'a [u8], Vec<u8>, {1}, { 1 }";
+    stringify!(a.b = (1+2));
+}
+"##]],
+    );
+}
+
+#[test]
 fn test_env_expand() {
     check(
         r#"

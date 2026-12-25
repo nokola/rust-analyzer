@@ -5,6 +5,7 @@ pub mod quote;
 mod attr_macro;
 mod derive_macro;
 mod fn_macro;
+mod stringify;
 
 pub use self::{
     attr_macro::{BuiltinAttrExpander, find_builtin_attr, pseudo_derive_attr_expansion},
@@ -12,4 +13,5 @@ pub use self::{
     fn_macro::{
         BuiltinFnLikeExpander, EagerExpander, find_builtin_macro, include_input_to_file_id,
     },
+    stringify::stringify,
 };
