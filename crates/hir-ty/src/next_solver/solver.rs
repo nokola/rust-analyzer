@@ -1,8 +1,10 @@
 //! Defining `SolverContext` for next-trait-solver.
 
 use hir_def::{
-    AssocItemId,
+    AssocItemId, HasModule, ImplId, TypeAliasId,
+    nameres::assoc::ImplItems,
     signatures::{ConstSignature, TypeAliasSignature},
+    unstable_features::UnstableFeatures,
 };
 use rustc_next_trait_solver::delegate::SolverDelegate;
 use rustc_type_ir::{
@@ -49,6 +51,40 @@ impl<'db> std::ops::Deref for SolverContext<'db> {
 
     fn deref(&self) -> &Self::Target {
         &self.0
+    }
+}
+
+impl<'db> SolverContext<'db> {
+    /// Finds an associated type in the impls that `impl_id` specializes. If more than one of them
+    /// has it, the type of the most specialized impl wins.
+    ///
+    /// This is what rustc's `Ancestors::leaf_def()` does between the impl and the trait. We don't
+    /// have its specialization graph, so we look at all impls that can apply.
+    fn assoc_type_in_parent_impls(
+        &self,
+        trait_ref: rustc_type_ir::TraitRef<DbInterner<'db>>,
+        impl_id: ImplId,
+        find_in: impl Fn(&ImplItems) -> Option<TypeAliasId>,
+    ) -> Option<TypeAliasId> {
+        let interner = self.0.interner;
+        let db = interner.db;
+        let features = UnstableFeatures::query(db, impl_id.krate(db));
+        if !features.specialization && !features.min_specialization {
+            return None;
+        }
+
+        let mut result = None;
+        interner.for_each_relevant_impl(trait_ref.def_id, trait_ref.self_ty(), |parent| {
+            let AnyImplId::ImplId(parent) = parent else { return };
+            if parent != impl_id
+                && let Some(assoc_type) = find_in(parent.impl_items(db))
+                && db.specializes(impl_id, parent)
+                && result.is_none_or(|(best, _)| db.specializes(parent, best))
+            {
+                result = Some((parent, assoc_type));
+            }
+        });
+        result.map(|(_, assoc_type)| assoc_type)
     }
 }
 
@@ -177,7 +213,7 @@ impl<'db> SolverDelegate for SolverContext<'db> {
 
     fn fetch_eligible_assoc_item(
         &self,
-        _goal_trait_ref: rustc_type_ir::TraitRef<Self::Interner>,
+        goal_trait_ref: rustc_type_ir::TraitRef<Self::Interner>,
         trait_assoc_def_id: TraitAssocTermId,
         impl_id: AnyImplId,
     ) -> FetchEligibleAssocItemResponse<Self::Interner> {
@@ -189,10 +225,8 @@ impl<'db> SolverDelegate for SolverContext<'db> {
         let id = match trait_assoc_def_id.0 {
             TermId::TypeAliasId(trait_assoc_id) => {
                 let trait_assoc_data = TypeAliasSignature::of(self.0.interner.db, trait_assoc_id);
-                impl_items
-                    .items
-                    .iter()
-                    .find_map(|(impl_assoc_name, impl_assoc_id)| {
+                let find_in = |impl_items: &ImplItems| {
+                    impl_items.items.iter().find_map(|(impl_assoc_name, impl_assoc_id)| {
                         if let AssocItemId::TypeAliasId(impl_assoc_id) = *impl_assoc_id
                             && *impl_assoc_name == trait_assoc_data.name
                         {
@@ -201,6 +235,9 @@ impl<'db> SolverDelegate for SolverContext<'db> {
                             None
                         }
                     })
+                };
+                find_in(impl_items)
+                    .or_else(|| self.assoc_type_in_parent_impls(goal_trait_ref, impl_id, find_in))
                     .or_else(|| {
                         if trait_assoc_data.ty.is_some() { Some(trait_assoc_id) } else { None }
                     })

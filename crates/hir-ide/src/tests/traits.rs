@@ -5429,3 +5429,65 @@ fn foo<T: Foo>(v: T::Assoc) {
     "#,
     );
 }
+
+#[test]
+fn specialized_impl_inherits_assoc_type() {
+    check_types(
+        r#"
+#![feature(specialization)]
+trait Iterator { type Item; }
+trait FusedIterator: Iterator {}
+
+struct Fuse<I>(I);
+
+trait FuseImpl<I> {
+    type Item;
+    fn next(&mut self) -> Self::Item;
+}
+
+impl<I: Iterator> FuseImpl<I> for Fuse<I> {
+    type Item = <I as Iterator>::Item;
+    default fn next(&mut self) -> Self::Item { loop {} }
+}
+
+impl<I: FusedIterator> FuseImpl<I> for Fuse<I> {
+    fn next(&mut self) -> Self::Item { loop {} }
+}
+
+struct Bytes;
+impl Iterator for Bytes { type Item = u8; }
+impl FusedIterator for Bytes {}
+
+fn foo(mut it: Fuse<Bytes>) {
+    it.next();
+} //^^^^^^^^^ u8
+    "#,
+    );
+}
+
+#[test]
+fn assoc_type_of_most_specialized_parent_impl_wins() {
+    check_types(
+        r#"
+#![feature(specialization)]
+trait A {}
+trait B: A {}
+trait C: B {}
+
+trait Trait { type Assoc; fn method(&self) -> Self::Assoc; }
+impl<T> Trait for T { default type Assoc = u8; default fn method(&self) -> Self::Assoc { loop {} } }
+impl<T: A> Trait for T { default type Assoc = u16; }
+impl<T: B> Trait for T { default fn method(&self) -> Self::Assoc { loop {} } }
+impl<T: C> Trait for T { fn method(&self) -> Self::Assoc { loop {} } }
+
+struct S;
+impl A for S {}
+impl B for S {}
+impl C for S {}
+
+fn foo() {
+    S.method();
+} //^^^^^^^^^^ u16
+    "#,
+    );
+}
