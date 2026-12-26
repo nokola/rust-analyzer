@@ -3371,6 +3371,24 @@ fn test(c: char, f: f64) {
 }
 
 #[test]
+fn constructor_with_fields_of_different_visibility() {
+    check_types(
+        r#"
+mod outer {
+    pub(crate) mod aes {
+        pub(super) use self::ffi::Counter;
+        mod ffi { pub(in super::super) struct Counter(pub(super) u8); }
+        fn test() {
+            let made = Counter(1);
+              //^^^^ Counter
+        }
+    }
+}
+        "#,
+    );
+}
+
+#[test]
 fn impls_in_a_constant_with_a_name() {
     check_types(
         r#"
