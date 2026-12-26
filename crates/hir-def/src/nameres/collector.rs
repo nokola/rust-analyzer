@@ -2257,6 +2257,11 @@ impl ModCollector<'_, '_> {
                             let vis =
                                 resolve_vis(def_map, local_def_map, &self.item_tree[it.visibility]);
                             update_def(self.def_collector, const_id.into(), name, vis, None);
+                            if it.may_have_impls {
+                                self.def_collector.def_map.modules[self.module_id]
+                                    .scope
+                                    .define_named_const_with_impls(const_id);
+                            }
                         }
                         None => {
                             // const _: T = ...;

@@ -646,6 +646,9 @@ pub struct Const {
     /// `None` for `const _: () = ();`
     pub name: Option<Name>,
     pub(crate) visibility: RawVisibilityId,
+    /// Whether it is written as `const NAME: () = { ... };`: older derive macros put their
+    /// impls into such a constant.
+    pub(crate) may_have_impls: bool,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]

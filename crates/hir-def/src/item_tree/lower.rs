@@ -303,7 +303,10 @@ impl<'db> Ctx<'db> {
         let name = konst.name().map(|it| it.as_name());
         let visibility = self.lower_visibility(konst);
         let ast_id = self.source_ast_id_map.ast_id(konst);
-        let res = Const { name, visibility };
+        let is_unit =
+            matches!(konst.ty(), Some(ast::Type::TupleType(ty)) if ty.fields().next().is_none());
+        let may_have_impls = is_unit && matches!(konst.body(), Some(ast::Expr::BlockExpr(_)));
+        let res = Const { name, visibility, may_have_impls };
         self.alloc_small(ast_id.upcast(), SmallModItem::Const(res))
     }
 

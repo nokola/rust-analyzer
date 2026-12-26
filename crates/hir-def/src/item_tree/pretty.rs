@@ -210,7 +210,7 @@ impl Printer<'_> {
                 wln!(self, "enum {} {{ ... }}", name.display(self.db, self.edition));
             }
             ModItemKind::Const(ast_id, item) => {
-                let Const { name, visibility } = item;
+                let Const { name, visibility, may_have_impls: _ } = item;
                 self.print_ast_id(ast_id.erase());
                 self.print_visibility(*visibility);
                 w!(self, "const ");

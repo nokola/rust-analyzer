@@ -139,6 +139,8 @@ pub struct ItemScope {
     builtin_derive_impls: ThinVec<BuiltinDeriveImplId>,
     extern_blocks: ThinVec<ExternBlockId>,
     unnamed_consts: ThinVec<ConstId>,
+    /// `const NAME: () = { ... };`
+    named_consts_with_impls: ThinVec<ConstId>,
     /// Traits imported via `use Trait as _;`.
     unnamed_trait_imports: ThinVec<(TraitId, Item<()>)>,
 
@@ -340,6 +342,12 @@ impl ItemScope {
         self.unnamed_consts.iter().copied()
     }
 
+    /// The constants whose bodies derive macros write impls into: `const _: () = { ... };`, and
+    /// before Rust 1.37 `const _IMPL_SERIALIZE_FOR_FOO: () = { ... };`.
+    pub fn consts_with_impls(&self) -> impl Iterator<Item = ConstId> + '_ {
+        self.unnamed_consts.iter().chain(&self.named_consts_with_impls).copied()
+    }
+
     /// Iterate over all legacy textual scoped macros visible at the end of the module
     pub fn legacy_macros(&self) -> impl Iterator<Item = (&Name, &[MacroId])> + '_ {
         self.legacy_macros.iter().map(|(name, def)| (name, &**def))
@@ -489,6 +497,10 @@ impl ItemScope {
 
     pub(crate) fn define_unnamed_const(&mut self, konst: ConstId) {
         self.unnamed_consts.push(konst);
+    }
+
+    pub(crate) fn define_named_const_with_impls(&mut self, konst: ConstId) {
+        self.named_consts_with_impls.push(konst);
     }
 
     pub(crate) fn define_legacy_macro(&mut self, name: Name, mac: MacroId) {
@@ -830,6 +842,7 @@ impl ItemScope {
             impls,
             builtin_derive_impls,
             unnamed_consts,
+            named_consts_with_impls,
             unnamed_trait_imports,
             legacy_macros,
             attr_macros,
@@ -854,6 +867,7 @@ impl ItemScope {
         impls.shrink_to_fit();
         builtin_derive_impls.shrink_to_fit();
         unnamed_consts.shrink_to_fit();
+        named_consts_with_impls.shrink_to_fit();
         unnamed_trait_imports.shrink_to_fit();
         legacy_macros.shrink_to_fit();
         attr_macros.shrink_to_fit();

@@ -3315,6 +3315,24 @@ fn f<T: Trait<'static, 1, Assoc = ()>>() {}
     );
 }
 
+#[test]
+fn impls_in_a_constant_with_a_name() {
+    check_types(
+        r#"
+trait Show { type Of; fn show(&self) -> Self::Of; }
+struct A;
+const _IMPL_SHOW_FOR_A: () = {
+    impl Show for A { type Of = u16; fn show(&self) -> u16 { 0 } }
+    impl A { fn own(&self) -> u8 { 0 } }
+};
+fn test() {
+    let shown = (A.show(), A.own());
+      //^^^^^ (u16, u8)
+}
+        "#,
+    );
+}
+
 /// What the trait solver finds for 60 types in each other, in a crate with `attributes`.
 fn type_60_deep(attributes: &str, enabled: bool) -> String {
     let deep = format!("{}A{}", "Wrap(".repeat(60), ")".repeat(60));

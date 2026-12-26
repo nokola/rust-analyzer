@@ -3841,8 +3841,8 @@ impl Impl {
                 result.extend(module.scope.impls().map(Impl::from));
                 result.extend(module.scope.builtin_derive_impls().map(Impl::from));
 
-                for unnamed_const in module.scope.unnamed_consts() {
-                    for (_, block_def_map) in Body::of(db, unnamed_const.into()).blocks(db) {
+                for konst in module.scope.consts_with_impls() {
+                    for (_, block_def_map) in Body::of(db, konst.into()).blocks(db) {
                         extend_with_def_map(db, block_def_map, result);
                     }
                 }

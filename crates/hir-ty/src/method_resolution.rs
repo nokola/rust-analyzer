@@ -624,9 +624,9 @@ impl<'db> InherentImpls<'db> {
                     }
                 }
 
-                // To better support custom derives, collect impls in all unnamed const items.
+                // To better support custom derives, collect impls in const items such as
                 // const _: () = { ... };
-                for konst in module_data.scope.unnamed_consts() {
+                for konst in module_data.scope.consts_with_impls() {
                     let body = Body::of(db, konst.into());
                     for (_, block_def_map) in body.blocks(db) {
                         collect(db, block_def_map, map);
@@ -809,9 +809,9 @@ impl<'db> TraitImpls<'db> {
                     entry.1.push(impl_id);
                 }
 
-                // To better support custom derives, collect impls in all unnamed const items.
+                // To better support custom derives, collect impls in const items such as
                 // const _: () = { ... };
-                for konst in module_data.scope.unnamed_consts() {
+                for konst in module_data.scope.consts_with_impls() {
                     let body = Body::of(db, konst.into());
                     for (_, block_def_map) in body.blocks(db) {
                         collect(db, block_def_map, lang_items, map);
