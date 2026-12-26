@@ -3413,6 +3413,29 @@ mod user {
 }
 
 #[test]
+fn cfg_on_a_macro_call_in_a_block() {
+    check_types(
+        r#"
+trait Show { type Of; fn show(&self) -> Self::Of; }
+struct A;
+macro_rules! shows { ($of:ty) => { impl Show for A { type Of = $of; fn show(&self) -> $of { loop {} } } } }
+const _: () = {
+    #[cfg(never)]
+    shows!(u8);
+    #[cfg(not(never))]
+    shows!(u16);
+    #[cfg(never)]
+    shows!(u32)
+};
+fn test() {
+    let shown = A.show();
+      //^^^^^ u16
+}
+        "#,
+    );
+}
+
+#[test]
 fn impls_in_a_constant_with_a_name() {
     check_types(
         r#"

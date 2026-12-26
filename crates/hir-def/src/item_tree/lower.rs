@@ -105,24 +105,29 @@ impl<'db> Ctx<'db> {
             .statements()
             .filter_map(|stmt| match stmt {
                 ast::Stmt::Item(item) => self.lower_mod_item(&item),
-                // Macro calls can be both items and expressions. The syntax library always treats
-                // them as expressions here, so we undo that.
-                ast::Stmt::ExprStmt(es) => match es.expr()? {
-                    ast::Expr::MacroExpr(expr) => self.lower_mod_item(&expr.macro_call()?.into()),
-                    _ => None,
-                },
+                ast::Stmt::ExprStmt(es) => self.lower_macro_expr(&es.expr()?),
                 _ => None,
             })
             .collect();
-        if let Some(ast::Expr::MacroExpr(expr)) = block.tail_expr()
-            && let Some(call) = expr.macro_call()
-            && let Some(mod_item) = self.lower_mod_item(&call.into())
+        if let Some(expr) = block.tail_expr()
+            && let Some(mod_item) = self.lower_macro_expr(&expr)
         {
             self.top_level.push(mod_item);
         }
         self.tree.vis.arena = self.visibilities.into_iter().collect();
         self.tree.top_level = self.top_level.into_boxed_slice();
         self.tree
+    }
+
+    /// Macro calls can be both items and expressions. The syntax library always treats
+    /// them as expressions in a block, so we undo that.
+    fn lower_macro_expr(&mut self, expr: &ast::Expr) -> Option<ModItemId> {
+        let ast::Expr::MacroExpr(macro_expr) = expr else { return None };
+        // In `#[cfg(windows)] items!();` the attribute is one of the expression.
+        if let AttrsOrCfg::CfgDisabled(_) = self.lower_attrs(expr) {
+            return None;
+        }
+        self.lower_mod_item(&macro_expr.macro_call()?.into())
     }
 
     fn lower_mod_item(&mut self, item: &ast::Item) -> Option<ModItemId> {
