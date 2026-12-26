@@ -7,6 +7,7 @@ use test_fixture::{ChangeFixture, WithFixture};
 use crate::{
     InferenceResult,
     display::{DisplayTarget, HirDisplay},
+    included_files::read_included_files,
     method_resolution::TraitImpls,
     test_db::TestDB,
 };
@@ -866,6 +867,40 @@ fn example(x: dep::S) -> u32 { x.method() }
 
     // Adding an edge from `downstream` to `main` doesn't change `main`'s dependencies.
     execute_assert_event_counts(&db, || infer(&db), &[(query, 0)]);
+}
+
+#[test]
+fn an_included_file_of_another_length_infers_only_its_body() {
+    let file = std::env::temp_dir().join(format!("include_bytes_{}_", std::process::id()));
+    let [first, second] = ["1", "2"].map(|end| format!("{}{end}", file.display()));
+    std::fs::write(&first, "one").unwrap();
+    std::fs::write(&second, "two").unwrap();
+    let (mut db, files) = TestDB::with_many_files(&format!(
+        r#"
+//- minicore: include_bytes, coerce_unsized
+fn first() -> &'static [u8] {{ include_bytes!({first:?}) }}
+fn second() -> &'static [u8] {{ include_bytes!({second:?}) }}
+"#
+    ));
+    read_included_files(&mut db);
+    let check = |db: &TestDB, inferred| {
+        let infer = || {
+            let module = db.module_for_file(files[0].file_id(db));
+            visit_module(db, module.def_map(db), module, &mut |def| {
+                if let ModuleDefId::FunctionId(it) = def {
+                    InferenceResult::of(db, DefWithBodyId::from(it));
+                }
+            });
+        };
+        execute_assert_event_counts(db, infer, &[("InferenceResult < 'db >::for_body_", inferred)]);
+    };
+    check(&db, 2);
+    std::fs::write(&first, "another").unwrap();
+    std::fs::write(&second, "2.0").unwrap();
+    read_included_files(&mut db);
+    check(&db, 1);
+    std::fs::remove_file(first).unwrap();
+    std::fs::remove_file(second).unwrap();
 }
 
 fn execute_assert_events(

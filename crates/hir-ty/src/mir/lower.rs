@@ -31,6 +31,7 @@ use crate::{
     consteval::ConstEvalError,
     db::{GeneralConstId, HirDatabase, InternedClosure, InternedClosureId},
     generics::generics,
+    included_files::included_bytes,
     infer::{
         CaptureSourceStack, CapturedPlace, UpvarCapture,
         cast::CastTy,
@@ -1251,7 +1252,15 @@ impl<'a, 'db> MirLowerCtx<'a, 'db> {
                 Ok(Some(current))
             }
             Expr::Underscore => Ok(Some(current)),
-            Expr::IncludeBytes => not_supported!("include_bytes!()"),
+            Expr::IncludeBytes => {
+                let Some(bytes) = included_bytes(self.db, self.store_owner, expr_id) else {
+                    not_supported!("include_bytes!()")
+                };
+                let ty = self.expr_ty_without_adjust(expr_id);
+                let op = self.lower_literal_to_operand(ty, &Literal::ByteString(bytes))?;
+                self.push_assignment(current, place, op.into(), expr_id.into());
+                Ok(Some(current))
+            }
         }
     }
 

@@ -1,6 +1,9 @@
 //! Builtin macro
 
-use std::borrow::Cow;
+use std::{
+    borrow::Cow,
+    path::{Path, PathBuf},
+};
 
 use base_db::{AnchoredPath, SourceDatabase};
 use cfg::CfgExpr;
@@ -858,6 +861,20 @@ pub fn include_input_to_file_id(
 ) -> Result<EditionedFileId, ExpandError> {
     let (s, span) = parse_string(arg, false)?;
     relative_file(db, arg_id, s.as_str(), false, span)
+}
+
+/// The file that an `include_bytes!` names, whether it is there or not.
+pub fn include_bytes_path(db: &dyn SourceDatabase, call_id: MacroCallId) -> Option<PathBuf> {
+    let kind = &call_id.loc(db).kind;
+    let (named, _) =
+        parse_string(&call_id.macro_arg_considering_derives(db, kind).0, false).ok()?;
+    if Path::new(named.as_str()).is_absolute() {
+        return Some(named.as_str().into());
+    }
+    let file = kind.file_id().original_file_respecting_includes(db).file_id(db);
+    let root = db.file_source_root(file).source_root_id(db);
+    let beside = db.source_root(root).source_root(db).path_for_file(&file)?.parent()?;
+    Some(beside.join(named.as_str())?.as_path()?.to_path_buf().into())
 }
 
 fn include_bytes_expand(

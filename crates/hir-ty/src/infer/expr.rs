@@ -27,7 +27,8 @@ use tracing::debug;
 
 use crate::{
     Adjust, Adjustment, CallableDefId, Rawness, Span,
-    consteval::literal_ty,
+    consteval::{literal_ty, usize_const},
+    included_files::included_length,
     infer::{AllowTwoPhase, BreakableKind, coerce::CoerceMany, find_continuable, pat::PatOrigin},
     lower::{GenericPredicates, lower_mutability},
     method_resolution::{self, CandidateId, MethodCallee, MethodError},
@@ -858,7 +859,10 @@ impl<'db> InferenceContext<'db> {
                 }
             }
             Expr::IncludeBytes => {
-                let len = self.table.next_const_var(Span::Dummy);
+                let len = match included_length(self.db, self.store_owner, tgt_expr) {
+                    Some(len) => usize_const(self.db, Some(len.into()), self.krate()),
+                    None => self.table.next_const_var(Span::Dummy),
+                };
                 let arr = Ty::new_array_with_const_len(self.interner(), self.types.types.u8, len);
                 Ty::new_ref(self.interner(), self.types.regions.statik, arr, Mutability::Not)
             }

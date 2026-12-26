@@ -13,6 +13,7 @@ use crate::{
     consteval::allocation_as_usize,
     db::HirDatabase,
     display::DisplayTarget,
+    included_files::read_included_files,
     mir::{IsSigned, pad16},
     mir_pretty::{MirEvalErrorPretty as _, MirLowerErrorPretty as _},
     next_solver::{Allocation, GenericArgs},
@@ -3064,4 +3065,31 @@ fn patterns_of_older_editions() {
     "#,
         123,
     );
+}
+
+#[test]
+fn include_bytes_of_a_file() {
+    let file = std::env::temp_dir().join(format!("include_bytes_{}", std::process::id()));
+    let source = r#"
+    //- minicore: include_bytes, slice, index
+    struct Aligned<T>(T);
+    static FILE: Aligned<[u8; FILE_LEN]> = Aligned(*include_bytes!(PATH));
+    const FILE_LEN: usize = include_bytes!(PATH).len();
+    const GOAL: usize = FILE.0.len() * 10 + include_bytes!(PATH)[1] as usize;
+    "#;
+    let source = source.replace("PATH", &format!("{:?}", file.to_str().unwrap()));
+    let goal = |db: &TestDB, file: EditionedFileId| {
+        crate::attach_db(db, || eval_goal(db, file).ok().map(allocation_as_usize))
+    };
+    std::fs::write(&file, [7, 8, 9]).unwrap();
+    let (db, files) = TestDB::with_many_files(&source);
+    assert_eq!(goal(&db, files[0]), None);
+
+    let (mut db, files) = TestDB::with_many_files(&source);
+    read_included_files(&mut db);
+    assert_eq!(goal(&db, files[0]), Some(38));
+    std::fs::write(&file, [5, 6]).unwrap();
+    read_included_files(&mut db);
+    assert_eq!(goal(&db, files[0]), Some(26));
+    std::fs::remove_file(file).unwrap();
 }
