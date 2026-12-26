@@ -119,7 +119,10 @@ mod tests;
 
 use std::sync::LazyLock;
 
-use hir::{Crate, DisplayTarget, InFile, MacroCallIdExt, Semantics, diagnostics::AnyDiagnostic};
+use hir::{
+    Crate, DefWithBody, DisplayTarget, EditionedFileId, InFile, MacroCallIdExt, Semantics,
+    diagnostics::AnyDiagnostic,
+};
 use ide_db::{
     FileId, FileRange, FxHashMap, FxHashSet, RootDatabase, Severity, SnippetCap,
     assists::{Assist, AssistId, AssistResolveStrategy, ExprFillDefaultMode},
@@ -437,6 +440,52 @@ pub fn semantic_diagnostics(
         None => handlers::unlinked_file::unlinked_file(&ctx, &mut res, editioned_file_id),
     }
 
+    render_diagnostics(ctx, editioned_file_id, krate, diags, res)
+}
+
+/// The semantic diagnostics of a single function, constant, static or enum variant, body included.
+///
+/// Unlike [`semantic_diagnostics`] this infers no other body of the file.
+pub fn body_diagnostics(
+    db: &RootDatabase,
+    config: &DiagnosticsConfig,
+    resolve: &AssistResolveStrategy,
+    body: DefWithBody,
+) -> Vec<Diagnostic> {
+    let _p = tracing::info_span!("body_diagnostics").entered();
+    let sema = Semantics::new(db);
+    let module = body.module(db);
+    let krate = module.krate(db);
+    let editioned_file_id = module.definition_source_file_id(db).original_file(db);
+    // The diagnostics refer to nodes of this tree.
+    sema.parse(editioned_file_id);
+
+    let ctx = DiagnosticsContext {
+        config,
+        sema,
+        resolve,
+        edition: editioned_file_id.edition(db),
+        is_nightly: matches!(
+            toolchain_channel(db, krate.into()),
+            Some(ReleaseChannel::Nightly) | None
+        ),
+        display_target: krate.to_display_target(db),
+    };
+    let mut diags = Vec::new();
+    body.diagnostics(db, &mut diags, config.style_lints);
+    render_diagnostics(ctx, editioned_file_id, krate, diags, Vec::new())
+}
+
+/// Appends `diags` to `res`, and applies the configuration and the lint levels to all of them.
+fn render_diagnostics<'db>(
+    ctx: DiagnosticsContext<'_, 'db>,
+    editioned_file_id: EditionedFileId,
+    krate: Crate,
+    diags: Vec<AnyDiagnostic<'db>>,
+    mut res: Vec<Diagnostic>,
+) -> Vec<Diagnostic> {
+    let db = ctx.sema.db;
+    let file_id = editioned_file_id.file_id(db);
     for diag in diags {
         let d = match diag {
             AnyDiagnostic::AwaitOutsideOfAsync(d) => handlers::await_outside_of_async::await_outside_of_async(&ctx, &d),

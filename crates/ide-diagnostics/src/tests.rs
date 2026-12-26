@@ -306,6 +306,40 @@ fn test_disabled_diagnostics() {
 }
 
 #[test]
+fn body_diagnostics_are_those_of_one_body() {
+    let (db, file_id) = RootDatabase::with_single_file(
+        r#"
+fn first() { let _: u32 = 'a'; }
+fn second(it: u8) -> bool { third(); it }
+const THIRD: u8 = missing;
+"#,
+    );
+    let config = DiagnosticsConfig::test_sample();
+    let resolve = AssistResolveStrategy::None;
+    let file_id = file_id.file_id(&db);
+    hir::attach_db(&db, || {
+        let shown =
+            |it: &crate::Diagnostic| (it.code.as_str().to_owned(), it.range, it.message.clone());
+        let module = hir::Semantics::new(&db).file_to_module_def(file_id).unwrap();
+        let of_bodies: Vec<_> = module
+            .declarations(&db)
+            .into_iter()
+            .filter_map(|def| def.as_def_with_body())
+            .map(|body| crate::body_diagnostics(&db, &config, &resolve, body))
+            .collect();
+        assert_eq!(of_bodies.iter().map(Vec::len).collect::<Vec<_>>(), [1, 2, 1]);
+        let mut of_bodies: Vec<_> = of_bodies.iter().flatten().map(shown).collect();
+        let mut of_file: Vec<_> = crate::semantic_diagnostics(&db, &config, &resolve, file_id)
+            .iter()
+            .map(shown)
+            .collect();
+        of_bodies.sort_by_key(|it| it.1.range.start());
+        of_file.sort_by_key(|it| it.1.range.start());
+        assert_eq!(of_bodies, of_file);
+    });
+}
+
+#[test]
 fn minicore_smoke_test() {
     if test_utils::skip_slow_tests() {
         return;

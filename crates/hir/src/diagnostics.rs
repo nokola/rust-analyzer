@@ -8,8 +8,8 @@ use std::mem::discriminant;
 use cfg::{CfgExpr, CfgOptions};
 use either::Either;
 use hir_def::{
-    AdtId, AssocItemId, DefWithBodyId, EnumId, EnumVariantId, GenericDefId, GenericParamId, ImplId,
-    Lookup, MacroId, ModuleDefId, ModuleId, SyntheticSyntax, TraitId,
+    AdtId, AssocItemId, DefWithBodyId, EnumId, EnumVariantId, GenericDefId, GenericParamId,
+    HasModule, ImplId, Lookup, MacroId, ModuleDefId, ModuleId, SyntheticSyntax, TraitId,
     attrs::AttrFlags,
     expr_store::{
         Body, ExprOrPatPtr, ExpressionStore, ExpressionStoreDiagnostics, ExpressionStoreSourceMap,
@@ -801,6 +801,24 @@ impl<'a, 'db> DiagnosticsCollector<'a, 'db> {
         let krate = module.krate(db);
         DiagnosticsCollector { db, krate, edition: krate.data(db).edition, style_lints, acc }
             .collect_module(module);
+    }
+
+    pub(crate) fn collect_def_with_body_alone(
+        db: &'db dyn HirDatabase,
+        def: DefWithBodyId,
+        acc: &'a mut Vec<AnyDiagnostic<'db>>,
+        style_lints: bool,
+    ) {
+        let module = def.module(db);
+        let krate = module.krate(db);
+        let def: ModuleDefId = match def {
+            DefWithBodyId::FunctionId(it) => it.into(),
+            DefWithBodyId::StaticId(it) => it.into(),
+            DefWithBodyId::ConstId(it) => it.into(),
+            DefWithBodyId::VariantId(it) => it.into(),
+        };
+        DiagnosticsCollector { db, krate, edition: krate.data(db).edition, style_lints, acc }
+            .collect_module_def(def, module.def_map(db));
     }
 
     fn emit_def_diagnostic(&mut self, diag: &DefDiagnosticKind) {

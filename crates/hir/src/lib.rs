@@ -1388,6 +1388,24 @@ pub enum DefWithBody {
 impl_from!(Function, Const, Static, EnumVariant for DefWithBody);
 
 impl DefWithBody {
+    /// Fills `acc` with the diagnostics of this item alone, as `Module::diagnostics` does for
+    /// all items of a module.
+    pub fn diagnostics<'db>(
+        self,
+        db: &'db dyn HirDatabase,
+        acc: &mut Vec<AnyDiagnostic<'db>>,
+        style_lints: bool,
+    ) {
+        // A method of a builtin derive has no source, and nothing to report.
+        let Some(id) = self.id() else { return };
+        crate::diagnostics::DiagnosticsCollector::collect_def_with_body_alone(
+            db,
+            id,
+            acc,
+            style_lints,
+        );
+    }
+
     pub fn module(self, db: &dyn HirDatabase) -> Module {
         match self {
             DefWithBody::Const(c) => c.module(db),
