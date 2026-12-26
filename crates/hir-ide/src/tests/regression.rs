@@ -3389,6 +3389,30 @@ mod outer {
 }
 
 #[test]
+fn own_item_hides_the_one_of_a_glob_for_other_globs() {
+    check_types(
+        r#"
+mod library { pub struct Lock; pub struct Other; impl Lock { pub fn go(&self) -> u8 { 0 } } }
+mod sync {
+    pub use self::shim::*;
+    pub mod shim {
+        pub use crate::library::*;
+        pub struct Lock;
+        impl Lock { pub fn go(&self) -> u16 { 0 } }
+    }
+}
+mod user {
+    use crate::sync::{Lock, Other};
+    fn test(lock: &Lock) {
+        let gone = lock.go();
+          //^^^^ u16
+    }
+}
+        "#,
+    );
+}
+
+#[test]
 fn impls_in_a_constant_with_a_name() {
     check_types(
         r#"

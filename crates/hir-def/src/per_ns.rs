@@ -131,6 +131,15 @@ impl PerNs {
         self.macros
     }
 
+    /// Those that `other` has too, whatever it sees them as.
+    pub(crate) fn only_defs_of(self, other: &PerNs) -> PerNs {
+        PerNs {
+            types: self.types.filter(|it| other.types.is_some_and(|other| other.def == it.def)),
+            values: self.values.filter(|it| other.values.is_some_and(|other| other.def == it.def)),
+            macros: self.macros.filter(|it| other.macros.is_some_and(|other| other.def == it.def)),
+        }
+    }
+
     pub fn filter_visibility(self, mut f: impl FnMut(Visibility) -> bool) -> PerNs {
         let _p = tracing::info_span!("PerNs::filter_visibility").entered();
         PerNs {

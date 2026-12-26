@@ -1145,13 +1145,17 @@ impl<'db> DefCollector<'db> {
             // prevent stack overflows (but this shouldn't be possible)
             panic!("infinite recursion in glob imports!");
         }
-        let mut changed = false;
+        // What modules with a glob import of this one get. A name that this one has already
+        // hides what it is given here, so they do not get that either.
+        let mut changed = Vec::new();
 
         for (name, res) in resolutions {
             match name {
                 Some(name) => {
-                    changed |=
-                        self.push_res_and_update_glob_vis(module_id, name, *res, vis, import);
+                    if self.push_res_and_update_glob_vis(module_id, name, *res, vis, import) {
+                        let now = self.def_map.modules[module_id].scope.get(name);
+                        changed.push((Some(name.clone()), res.only_defs_of(&now)));
+                    }
                 }
                 None => {
                     let (tr, import) = match res.take_types_full() {
@@ -1182,7 +1186,7 @@ impl<'db> DefCollector<'db> {
                     };
 
                     if should_update {
-                        changed = true;
+                        changed.push((None, *res));
                         self.def_map.modules[module_id].scope.push_unnamed_trait(
                             tr,
                             vis,
@@ -1193,7 +1197,7 @@ impl<'db> DefCollector<'db> {
             }
         }
 
-        if !changed {
+        if changed.is_empty() {
             return;
         }
         let glob_imports = self
@@ -1213,7 +1217,7 @@ impl<'db> DefCollector<'db> {
             let vis = glob_import_vis.min(self.db, vis, &self.def_map).unwrap_or(glob_import_vis);
             self.update_recursive(
                 glob_importing_module,
-                resolutions,
+                &changed,
                 vis,
                 Some(ImportOrExternCrate::Glob(glob)),
                 depth + 1,
