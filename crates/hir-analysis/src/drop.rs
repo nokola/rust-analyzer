@@ -45,7 +45,10 @@ fn has_drop_glue_impl<'db>(
     visited: &mut FxHashSet<Ty<'db>>,
 ) -> DropGlue {
     let mut ocx = ObligationCtxt::new(infcx);
-    let ty = ocx.structurally_normalize_ty(&ObligationCause::dummy(), env, ty).unwrap_or(ty);
+    // An associated type without end gives an inference variable.
+    let ty = ocx
+        .structurally_normalize_ty(&ObligationCause::dummy(), env, ty)
+        .map_or(ty, |ty| ty.replace_infer_with_error(infcx.interner));
 
     if !visited.insert(ty) {
         // Recursive type.
