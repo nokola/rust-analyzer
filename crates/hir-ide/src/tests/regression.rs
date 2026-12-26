@@ -201,6 +201,28 @@ fn types_that_hold_each_other_twice() {
 }
 
 #[test]
+fn macros_in_an_impl_that_call_themselves_twice() {
+    within_a_minute(|| {
+        check_types(
+            r#"
+struct Foo;
+macro_rules! twice {
+    ($t:tt) => { twice!($t); twice!($t); };
+}
+impl Foo {
+    twice!(a);
+    fn foo(&self) -> u8 { 1 }
+}
+fn main() {
+    Foo.foo();
+  //^^^^^^^^^ u8
+}
+            "#,
+        )
+    });
+}
+
+#[test]
 fn array_elements_expected_type() {
     check_no_mismatches(
         r#"

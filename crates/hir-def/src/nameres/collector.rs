@@ -107,6 +107,7 @@ pub(super) fn collect_defs(
         unresolved_extern_crates: Default::default(),
         is_proc_macro: krate.target_kind.is_proc_macro(),
         deferred_builtin_derives: Default::default(),
+        has_macro_overflow: false,
     };
     if tree_id.is_block() {
         collector.seed_with_inner(tree_id);
@@ -271,6 +272,9 @@ struct DefCollector<'db> {
     /// However, we can only do that when the derive is directly above the item, and there is no attribute in between.
     /// Otherwise, all sorts of weird things can happen, like the item name resolving to something else.
     deferred_builtin_derives: FxHashMap<AstId<ast::Item>, Vec<DeferredBuiltinDerive>>,
+    /// Whether a macro reached the recursion limit. From then on we expand none that another
+    /// macro wrote: two calls in each expansion would be 2^128 of them.
+    has_macro_overflow: bool,
 }
 
 impl<'db> DefCollector<'db> {
@@ -1727,6 +1731,9 @@ impl<'db> DefCollector<'db> {
         if depth > self.def_map.recursion_limit() {
             cov_mark::hit!(macro_expansion_overflow);
             tracing::warn!("macro expansion is too deep");
+            self.has_macro_overflow = true;
+        }
+        if self.has_macro_overflow && depth > 1 {
             return;
         }
         let file_id = macro_call_id.into();

@@ -990,6 +990,36 @@ b! { static = #[] ();}
     );
 }
 
+/// Runs `test`, and fails if it takes over a minute: one that never ends would keep all of
+/// them from ending.
+fn within_a_minute(test: impl FnOnce() + Send + 'static) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let test = std::thread::spawn(test);
+    while !test.is_finished() {
+        assert!(std::time::Instant::now() < end, "this has no end");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    test.join().unwrap();
+}
+
+#[test]
+fn macros_that_call_themselves_twice() {
+    within_a_minute(|| {
+        check(
+            r#"
+macro_rules! twice {
+    ($t:tt) => { twice!($t); twice!($t); };
+}
+twice!(a);
+"#,
+            expect![[r#"
+                crate
+                - (legacy) twice : macro!
+            "#]],
+        )
+    });
+}
+
 #[test]
 fn macros_defining_macros() {
     check(

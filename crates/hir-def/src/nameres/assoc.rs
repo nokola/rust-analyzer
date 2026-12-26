@@ -145,6 +145,8 @@ struct AssocItemCollector<'db> {
     container: ItemContainerId,
 
     macro_depth: u32,
+    /// As in `DefCollector`.
+    has_macro_overflow: bool,
     items: Vec<(Name, AssocItemId)>,
     macro_calls: ThinVec<(AstId<ast::Item>, MacroCallId)>,
 }
@@ -170,6 +172,7 @@ impl<'db> AssocItemCollector<'db> {
             items: Vec::new(),
 
             macro_depth: file_id.macro_expansion_depth(db),
+            has_macro_overflow: false,
             macro_calls: ThinVec::new(),
             diagnostics: Vec::new(),
         }
@@ -356,6 +359,9 @@ impl<'db> AssocItemCollector<'db> {
     fn collect_macro_items(&mut self, macro_call_id: MacroCallId) {
         if self.macro_depth > self.def_map.recursion_limit() {
             tracing::warn!("macro expansion is too deep");
+            self.has_macro_overflow = true;
+        }
+        if self.has_macro_overflow && self.macro_depth > 0 {
             return;
         }
 
