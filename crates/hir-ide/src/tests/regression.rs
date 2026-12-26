@@ -3316,6 +3316,28 @@ fn f<T: Trait<'static, 1, Assoc = ()>>() {}
 }
 
 #[test]
+fn std_in_the_root_of_edition_2015() {
+    check_types(
+        r#"
+//- /main.rs crate:main edition:2015 deps:std
+mod inner {
+    macro_rules! size { () => { $crate::std::size() } }
+    fn test() {
+        let one = ::std::size();
+          //^^^ u16
+        let two = size!();
+          //^^^ u16
+    }
+}
+//- /std.rs crate:std edition:2015
+#![no_core]
+pub fn size() -> u16 { 0 }
+pub mod prelude { pub mod rust_2015 {} }
+        "#,
+    );
+}
+
+#[test]
 fn impls_in_a_constant_with_a_name() {
     check_types(
         r#"

@@ -38,7 +38,7 @@ use crate::{
     item_tree::{
         self, Attrs, AttrsOrCfg, ImportAlias, ImportKind, ItemTree, ItemTreeAstId, Macro2,
         MacroCall, MacroRules, Mod, ModItemId, ModItemKind, ModKind, StructValueNsCtor, TreeId,
-        Use,
+        Use, VisibilityExplicitness,
     },
     macro_call_as_call_id,
     nameres::{
@@ -568,6 +568,16 @@ impl<'db> DefCollector<'db> {
             // keep r-a's own tests minimal.
             Name::new_symbol_root(sym::core)
         };
+
+        // Before edition 2018 rustc writes `extern crate std;` into the crate's root:
+        // `crate::std::mem` is a path there.
+        if self.def_map.data.edition == Edition::Edition2015
+            && let Some(&(std, _)) = self.local_def_map.extern_prelude.get(&krate)
+        {
+            let vis = Visibility::Module(self.def_map.root, VisibilityExplicitness::Implicit);
+            let std = PerNs::types(std.into(), vis, None);
+            self.update(self.def_map.root, &[(Some(krate.clone()), std)], vis, None);
+        }
 
         let edition = match self.def_map.data.edition {
             Edition::Edition2015 => Name::new_symbol_root(sym::rust_2015),
