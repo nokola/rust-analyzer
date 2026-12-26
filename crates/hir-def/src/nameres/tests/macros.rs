@@ -1770,3 +1770,21 @@ fn foo() {}
         |_| (),
     )
 }
+
+#[test]
+fn rustdoc_skip_body_keeps_the_item() {
+    check(
+        r#"
+#[rustc_builtin_macro]
+macro rustdoc_skip_body($item:item) {}
+
+#[rustdoc_skip_body]
+fn kept() {}
+    "#,
+        expect![[r#"
+            crate
+            - kept : value
+            - rustdoc_skip_body : macro#
+        "#]],
+    );
+}

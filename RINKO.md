@@ -1,10 +1,10 @@
 # rust-analyzer's crates, for Rinko
 
-[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has sixteen changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
+[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has seventeen changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
 
 ## What is different
 
-One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (10), two in `hir-expand` (11 and 16), and the others in `hir-ty`:
+One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (10), three in `hir-expand` (11, 16 and 17), and the others in `hir-ty`:
 
 1. **A query uses only solver answers it asked for itself.** Else it isn't made again when an edit changes an answer that another query asked for.
 2. **A specialized `impl` has the associated types of the `impl` it specializes.** Without it `iter().flatten()` has no item type.
@@ -22,6 +22,7 @@ One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (
 14. **`extern "C" fn()` is an `Fn` too**, as every safe function since Rust 1.101. rust-analyzer's `ra-ap-rustc_next_trait_solver` is older.
 15. **`-a` and `!a` do not need the type of `a` yet**, as since Rust 1.101: `let b = -a; let c: i32 = a;`.
 16. **A negative number that a procedural macro makes** is read as `-1`, not as 0. The macros of `time` make such ones: `offset!(-1)`.
+17. **A function with `#[rustdoc_skip_body]` is there**: `std::os::unix::fs::symlink()` has that attribute since Rust 1.101.
 
 ## Use it
 
@@ -87,7 +88,7 @@ git switch -c rinko-0.380 <the new tag>
 git cherry-pick 2026-12-21..rinko-0.373
 ```
 
-- A clash in one of the sixteen changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
+- A clash in one of the seventeen changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
 - A clash in a `Cargo.toml` or in `Cargo.lock`: take rust-analyzer's file (`git checkout --ours <file>`), then run the two commands below again.
 
 ```sh
@@ -96,7 +97,7 @@ cargo update --workspace
 cargo test -p rinko-rust-analyzer-hir-ide -p rinko-rust-analyzer-hir-def -p rinko-rust-analyzer-hir-expand -p rinko-rust-analyzer-mbe
 ```
 
-Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name`, `RINKO_ONLY=type_fragments` and `RINKO_ONLY=since_1_101`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
+Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name`, `RINKO_ONLY=type_fragments`, `RINKO_ONLY=since_1_101` and `RINKO_ONLY=of_one_system`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
 
 Write the new version here and in **Use it**, push the branch, and make it the default one.
 

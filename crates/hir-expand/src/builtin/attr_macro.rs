@@ -71,6 +71,12 @@ register_builtin! {
 }
 
 pub fn find_builtin_attr(ident: &name::Name) -> Option<BuiltinAttrExpander> {
+    // On hundreds of functions of `std::os` since Rust 1.101. It changes an item for rustdoc alone,
+    // so the item stays as it is, as with `cfg_eval`.
+    // FIXME: Register it above when `intern::sym` has the name.
+    if ident.as_str() == "rustdoc_skip_body" {
+        return Some(BuiltinAttrExpander::CfgEval);
+    }
     BuiltinAttrExpander::find_by_name(ident)
 }
 
