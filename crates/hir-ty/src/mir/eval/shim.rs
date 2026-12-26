@@ -1,10 +1,14 @@
 //! Interpret intrinsics, lang items and `extern "C"` wellknown functions which their implementation
 //! is not available.
 //!
-use std::cmp::{self, Ordering};
+use std::{
+    cmp::{self, Ordering},
+    hash::BuildHasher,
+};
 
 use hir_def::{attrs::AttrFlags, signatures::FunctionSignature};
 use rustc_abi::ExternAbi;
+use rustc_hash::FxBuildHasher;
 use rustc_type_ir::inherent::{GenericArgs as _, IntoKind, SliceLike, Ty as _};
 use stdx::never;
 
@@ -793,6 +797,19 @@ impl<'a, 'db> Evaluator<'a, 'db> {
                 destination
                     .slice(self.ptr_size()..2 * self.ptr_size())
                     .write_from_bytes(self, &len.to_le_bytes())
+            }
+            // Not the number that rustc gives the type, but another one for each type. Without
+            // one an array whose length is that of a list of `TypeId`s has no type.
+            "type_id" => {
+                let Some(ty) = generic_args.as_slice().first().and_then(|it| it.ty()) else {
+                    return Err(MirEvalError::InternalError(
+                        "type_id generic arg is not provided".into(),
+                    ));
+                };
+                let ty = self.interner().erase_and_anonymize_regions(ty);
+                let hash = |part: u8| u128::from(FxBuildHasher.hash_one((part, ty)));
+                let number = hash(0) << 64 | hash(1);
+                destination.write_from_bytes(self, &number.to_le_bytes())
             }
             "needs_drop" => {
                 let Some(ty) = generic_args.as_slice().first().and_then(|it| it.ty()) else {

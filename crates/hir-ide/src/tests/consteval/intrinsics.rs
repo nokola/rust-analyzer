@@ -141,6 +141,34 @@ fn align_of_val() {
 }
 
 #[test]
+fn type_id() {
+    check_number(
+        r#"
+        //- minicore: sized
+        #[lang = "type_id"]
+        pub struct TypeId { data: (usize, usize) }
+        #[rustc_intrinsic]
+        pub fn type_id<T: ?Sized>() -> TypeId;
+
+        const fn is_same(a: TypeId, b: TypeId) -> bool {
+            a.data.0 == b.data.0 && a.data.1 == b.data.1
+        }
+        const GOAL: usize = {
+            let number_of_u8 = type_id::<u8>();
+            if is_same(type_id::<&'static u8>(), type_id::<u8>()) {
+                0
+            } else if is_same(number_of_u8, type_id::<u8>()) {
+                1
+            } else {
+                2
+            }
+        };
+        "#,
+        1,
+    );
+}
+
+#[test]
 fn type_name() {
     check_str(
         r#"
