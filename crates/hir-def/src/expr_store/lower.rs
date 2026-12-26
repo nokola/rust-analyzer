@@ -24,7 +24,7 @@ use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 use stdx::never;
 use syntax::{
-    AstNode, AstPtr, SyntaxNodePtr,
+    AstNode, AstPtr, SyntaxNodePtr, T,
     ast::{
         self, ArrayExprKind, AstChildren, BlockExpr, ForBinder, HasArgList, HasGenericArgs,
         HasGenericParams, HasLoopBody, HasName, HasTypeBounds, IsString, RangeItem,
@@ -3139,9 +3139,18 @@ impl<'db> ExprCollector<'db> {
                         }
                     })
                 };
+                // Before edition 2021 `'a'...'z'` is a pattern too: `'a'..='z'`.
+                let is_old_range =
+                    p.syntax().children_with_tokens().any(|part| part.kind() == T![...]);
+                let (end, range_type) = if is_old_range {
+                    let end = p.syntax().children().filter_map(ast::Pat::cast).nth(1);
+                    (end, Some(ast::RangeOp::Inclusive))
+                } else {
+                    (p.end(), p.op_kind())
+                };
                 let start = range_part_lower(p.start());
-                let end = range_part_lower(p.end());
-                match p.op_kind() {
+                let end = range_part_lower(end);
+                match range_type {
                     Some(range_type) => Pat::Range { start, end, range_type },
                     None => Pat::Missing,
                 }

@@ -3338,6 +3338,39 @@ pub mod prelude { pub mod rust_2015 {} }
 }
 
 #[test]
+fn patterns_of_older_editions_and_negative_floats() {
+    check_infer(
+        r#"
+//- /main.rs edition:2018
+fn test(c: char, f: f64) {
+    match c { 'a'...'z' => {} _ => {} }
+    match f { -1.5 => {} _ => {} }
+}
+        "#,
+        expect![[r#"
+            8..9 'c': char
+            17..18 'f': f64
+            25..103 '{     ...{} } }': ()
+            31..66 'match ...> {} }': ()
+            37..38 'c': char
+            41..44 ''a'': char
+            41..50 ''a'...'z'': char
+            47..50 ''z'': char
+            54..56 '{}': ()
+            57..58 '_': char
+            62..64 '{}': ()
+            71..101 'match ...> {} }': ()
+            77..78 'f': f64
+            81..85 '-1.5': f64
+            82..85 '1.5': f64
+            89..91 '{}': ()
+            92..93 '_': f64
+            97..99 '{}': ()
+        "#]],
+    );
+}
+
+#[test]
 fn impls_in_a_constant_with_a_name() {
     check_types(
         r#"

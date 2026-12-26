@@ -3047,3 +3047,21 @@ fn negative_literal_of_proc_macro() {
         -22,
     );
 }
+
+#[test]
+fn patterns_of_older_editions() {
+    check_number(
+        r#"
+    //- /main.rs edition:2018
+    const fn kind(of: char) -> u8 {
+        match of {
+            'A'...'Z' | 'a'...'z' => 1,
+            '0'...'9' => 2,
+            _ => 3,
+        }
+    }
+    const GOAL: u32 = kind('b') as u32 * 100 + kind('7') as u32 * 10 + kind('_') as u32;
+    "#,
+        123,
+    );
+}

@@ -218,7 +218,14 @@ pub enum LiteralOrConst {
 
 impl Literal {
     pub fn negate(self) -> Option<Self> {
-        if let Literal::Int(i, k) = self { Some(Literal::Int(-i, k)) } else { None }
+        match self {
+            Literal::Int(value, ty) => Some(Literal::Int(-value, ty)),
+            Literal::Float(value, ty) => {
+                let negated = Symbol::intern(&format!("-{value}"));
+                Some(Literal::Float(FloatTypeWrapper::new(negated), ty))
+            }
+            _ => None,
+        }
     }
 }
 
