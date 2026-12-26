@@ -342,6 +342,7 @@ macro_rules! test {
 }
 mod tests {
     test!();
+  //^^^^^^^^ error: test: overflow expanding the original macro
 }
 "#,
         );
@@ -364,6 +365,7 @@ macro_rules! test {
 mod tests {
     use super::*;
     test!();
+  //^^^^^^^^ error: test: overflow expanding the original macro
 }
 "#,
         );

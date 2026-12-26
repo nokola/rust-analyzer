@@ -1021,6 +1021,26 @@ twice!(a);
 }
 
 #[test]
+fn macros_that_call_themselves_twice_by_a_path() {
+    within_a_minute(|| {
+        check(
+            r#"
+#[macro_export]
+macro_rules! twice {
+    ($t:tt) => { $crate::twice!($t); $crate::twice!($t); };
+}
+twice!(a);
+"#,
+            expect![[r#"
+                crate
+                - twice : macro!
+                - (legacy) twice : macro!
+            "#]],
+        )
+    });
+}
+
+#[test]
 fn macros_defining_macros() {
     check(
         r#"

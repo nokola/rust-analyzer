@@ -9,8 +9,8 @@ use base_db::{BuiltDependency, Crate, CrateOrigin, LangCrateOrigin, SourceDataba
 use cfg::{CfgAtom, CfgExpr, CfgOptions};
 use either::Either;
 use hir_expand::{
-    AttrMacroAttrIds, EditionedFileId, ErasedAstId, ExpandTo, HirFileId, InFile, MacroCallId,
-    MacroCallKind, MacroDefId, MacroDefKind,
+    AttrMacroAttrIds, EditionedFileId, ErasedAstId, ExpandErrorKind, ExpandTo, HirFileId, InFile,
+    MacroCallId, MacroCallKind, MacroDefId, MacroDefKind,
     attrs::{Attr, AttrId},
     builtin::{BuiltinDeriveExpander, find_builtin_attr, find_builtin_derive, find_builtin_macro},
     mod_path::{ModPath, PathKind},
@@ -59,6 +59,11 @@ use crate::{
 
 const GLOB_RECURSION_LIMIT: usize = 100;
 const FIXED_POINT_LIMIT: usize = 8192;
+/// So many macros can come from one macro call of the source.
+///
+/// Needed because we expand the calls by a path, `$crate::twice!`, level by level: with two in
+/// each expansion there are 2^128 of them before one reaches the recursion limit.
+const MOST_NESTED_MACROS: u32 = 1 << 14;
 
 pub(super) fn collect_defs(
     db: &dyn SourceDatabase,
@@ -108,6 +113,7 @@ pub(super) fn collect_defs(
         is_proc_macro: krate.target_kind.is_proc_macro(),
         deferred_builtin_derives: Default::default(),
         has_macro_overflow: false,
+        nested_macros: FxHashMap::default(),
     };
     if tree_id.is_block() {
         collector.seed_with_inner(tree_id);
@@ -275,6 +281,8 @@ struct DefCollector<'db> {
     /// Whether a macro reached the recursion limit. From then on we expand none that another
     /// macro wrote: two calls in each expansion would be 2^128 of them.
     has_macro_overflow: bool,
+    /// How many macros each macro call of the source came to, see `MOST_NESTED_MACROS`.
+    nested_macros: FxHashMap<MacroCallId, u32>,
 }
 
 impl<'db> DefCollector<'db> {
@@ -1720,6 +1728,37 @@ impl<'db> DefCollector<'db> {
         res
     }
 
+    fn stop_nested_macros(&mut self, module_id: ModuleId, call: MacroCallId) {
+        if self.has_macro_overflow {
+            return;
+        }
+        self.has_macro_overflow = true;
+        if let MacroCallKind::FnLike { ast_id, .. } = self.outermost_macro(call).loc(self.db).kind
+            && let Some(path) = ast_id.to_node(self.db).path()
+            && let Some(path) = ModPath::from_src(self.db, path, &mut |_| {
+                SyntaxContext::root(self.def_map.data.edition)
+            })
+        {
+            self.def_map.diagnostics.push(DefDiagnostic::macro_error(
+                module_id,
+                ast_id.upcast(),
+                path,
+                ExpandErrorKind::RecursionOverflow,
+            ));
+        }
+    }
+
+    /// The macro call of the source that this one is a part of.
+    fn outermost_macro(&self, mut call: MacroCallId) -> MacroCallId {
+        while let Some(parent) = call.loc(self.db).kind.file_id().macro_file()
+            // The code in an included file is source.
+            && !parent.is_include_macro(self.db)
+        {
+            call = parent;
+        }
+        call
+    }
+
     fn collect_macro_expansion(
         &mut self,
         module_id: ModuleId,
@@ -1731,7 +1770,13 @@ impl<'db> DefCollector<'db> {
         if depth > self.def_map.recursion_limit() {
             cov_mark::hit!(macro_expansion_overflow);
             tracing::warn!("macro expansion is too deep");
-            self.has_macro_overflow = true;
+            self.stop_nested_macros(module_id, macro_call_id);
+        } else if depth > 1 && !self.has_macro_overflow {
+            let nested = self.nested_macros.entry(self.outermost_macro(macro_call_id)).or_default();
+            *nested += 1;
+            if *nested > MOST_NESTED_MACROS {
+                self.stop_nested_macros(module_id, macro_call_id);
+            }
         }
         if self.has_macro_overflow && depth > 1 {
             return;
