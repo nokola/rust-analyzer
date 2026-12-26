@@ -261,7 +261,10 @@ impl<'db> FulfillmentCtxt<'db> {
         };
         let stalled_coroutines = stalled_coroutines.as_slice();
 
-        if stalled_coroutines.is_empty() {
+        // Nearly all have only opaque types. The visitor would look at each nested goal, of
+        // which there are thousands for `fn f() -> impl Debug { (f(), f()) }`.
+        if !stalled_coroutines.iter().any(|def| matches!(def, SolverDefId::InternedCoroutineId(_)))
+        {
             return Default::default();
         }
 

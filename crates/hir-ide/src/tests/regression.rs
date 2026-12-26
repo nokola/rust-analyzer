@@ -201,6 +201,23 @@ fn types_that_hold_each_other_twice() {
 }
 
 #[test]
+fn opaque_type_that_holds_itself_many_times() {
+    within_a_minute(|| {
+        check_no_mismatches(
+            r#"
+//- minicore: copy, builtin_impls
+fn deep() -> impl Copy {
+    (deep(), deep(), deep(), deep())
+}
+fn main() {
+    deep();
+}
+            "#,
+        )
+    });
+}
+
+#[test]
 fn macros_in_an_impl_that_call_themselves_twice() {
     within_a_minute(|| {
         check_types(
