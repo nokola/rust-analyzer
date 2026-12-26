@@ -9,14 +9,14 @@ use rustc_next_trait_solver::{
 };
 use rustc_type_ir::{
     Interner, TypeSuperVisitable, TypeVisitable, TypeVisitableExt, TypeVisitor,
-    inherent::IntoKind,
+    inherent::{IntoKind, Ty as _},
     solve::{Certainty, NoSolution},
 };
 
 use crate::{
     Span,
     next_solver::{
-        DbInterner, SolverContext, SolverDefId, Ty, TyKind, TypingMode,
+        DbInterner, Predicate, SolverContext, SolverDefId, Ty, TyKind, TypingMode,
         infer::{
             InferCtxt,
             traits::{PredicateObligation, PredicateObligations},
@@ -207,6 +207,12 @@ impl<'db> FulfillmentCtxt<'db> {
                     // pathological cases.
                     obligation.recursion_depth += 1;
                     any_changed = true;
+
+                    if has_too_many_vars(infcx.resolve_vars_if_possible(obligation.predicate)) {
+                        self.obligations.register(obligation, None);
+                        self.obligations.on_fulfillment_overflow(infcx);
+                        return errors;
+                    }
                 }
 
                 match certainty {
@@ -276,6 +282,35 @@ impl<'db> FulfillmentCtxt<'db> {
             })
             .map(|(o, _)| o)
             .collect()
+    }
+}
+
+/// Whether a goal has more than 1000 inference variables. In rustc's own `tests/ui` that
+/// compile, and in 424 crates, none has over 20.
+///
+/// Needed because `recursion_limit` alone does not end two types that hold each other
+/// twice, `x = (y, y); y = (x, x);`: with each step they have four times as many. rustc has
+/// no end there either.
+fn has_too_many_vars(predicate: Predicate<'_>) -> bool {
+    predicate.visit_with(&mut CountVars { left: 1000 }).is_break()
+}
+
+struct CountVars {
+    left: usize,
+}
+
+impl<'db> TypeVisitor<DbInterner<'db>> for CountVars {
+    type Result = ControlFlow<()>;
+
+    fn visit_ty(&mut self, ty: Ty<'db>) -> Self::Result {
+        if !ty.has_non_region_infer() {
+            return ControlFlow::Continue(());
+        }
+        if !ty.is_ty_var() {
+            return ty.super_visit_with(self);
+        }
+        self.left = self.left.saturating_sub(1);
+        if self.left == 0 { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
     }
 }
 

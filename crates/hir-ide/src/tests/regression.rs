@@ -4,7 +4,7 @@ use expect_test::expect;
 
 use crate::tests::check;
 
-use super::{check_infer, check_no_mismatches, check_types};
+use super::{check_infer, check_no_mismatches, check_types, infer};
 
 #[test]
 fn closure_in_enum_discriminant_does_not_panic() {
@@ -167,6 +167,37 @@ fn recursive_vars_2() {
             73..74 'x': &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? &'? {unknown}
         "#]],
     );
+}
+
+/// Runs `test`, and fails if it takes over a minute: one that never ends would keep all of
+/// them from ending.
+fn within_a_minute(test: impl FnOnce() + Send + 'static) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let test = std::thread::spawn(test);
+    while !test.is_finished() {
+        assert!(std::time::Instant::now() < end, "this has no end");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    test.join().unwrap();
+}
+
+#[test]
+fn types_that_hold_each_other_twice() {
+    within_a_minute(|| {
+        let types = infer(
+            r#"
+            //- minicore: sized
+            fn unknown<T>() -> T { loop {} }
+            fn main() {
+                let mut x = unknown();
+                let mut y = unknown();
+                x = (y, y);
+                y = (x, x);
+            }
+            "#,
+        );
+        assert!(types.len() < 1_000_000, "{} bytes", types.len());
+    });
 }
 
 #[test]
