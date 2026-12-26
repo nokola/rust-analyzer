@@ -5,3 +5,4 @@
 //! But we need this for at least LRU caching at the query level.
 pub use hir_def::{file_item_tree, set_expand_proc_attr_macros};
 pub use hir_ide::db::HirDatabase;
+pub use hir_ide::next_solver::recursion_limit::set_recursion_limit_of_crates;

@@ -22,6 +22,7 @@ pub mod normalize;
 pub mod obligation_ctxt;
 mod opaques;
 pub mod predicate;
+pub mod recursion_limit;
 mod region;
 mod solver;
 mod structural_normalize;

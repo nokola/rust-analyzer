@@ -1,10 +1,17 @@
 mod new_solver;
 
 use expect_test::expect;
+use test_fixture::WithFixture;
 
-use crate::tests::check;
+use crate::{
+    InferenceResult,
+    display::{DisplayTarget, HirDisplay},
+    next_solver::recursion_limit::set_recursion_limit_of_crates,
+    test_db::TestDB,
+    tests::check,
+};
 
-use super::{check_infer, check_no_mismatches, check_types, infer};
+use super::{check_infer, check_no_mismatches, check_types, infer, infer_defs};
 
 #[test]
 fn closure_in_enum_discriminant_does_not_panic() {
@@ -3306,4 +3313,39 @@ trait Trait<'a, const N: usize> {
 fn f<T: Trait<'static, 1, Assoc = ()>>() {}
     "#,
     );
+}
+
+/// What the trait solver finds for 60 types in each other, in a crate with `attributes`.
+fn type_60_deep(attributes: &str, enabled: bool) -> String {
+    let deep = format!("{}A{}", "Wrap(".repeat(60), ")".repeat(60));
+    let (mut db, file_id) = TestDB::with_single_file(&format!(
+        r#"
+//- minicore: sized
+{attributes}
+struct A;
+struct Wrap<T>(T);
+trait Deep {{ type Of; }}
+impl Deep for A {{ type Of = u8; }}
+impl<T: Deep> Deep for Wrap<T> {{ type Of = T::Of; }}
+fn of<T: Deep>(_: T) -> T::Of {{ loop {{}} }}
+fn main() {{ let of = of({deep}); }}
+"#
+    ));
+    set_recursion_limit_of_crates(&mut db, enabled);
+    crate::attach_db(&db, || {
+        let (main, .., krate) = infer_defs(&db, &[file_id]).pop().unwrap();
+        let (_, of) = InferenceResult::of(&db, main).type_of_binding.iter().next().unwrap();
+        of.as_ref().display_test(&db, DisplayTarget::from_crate(&db, krate)).to_string()
+    })
+}
+
+#[test]
+fn recursion_limit_of_crates() {
+    // In a debug build so many need more stack than a test has.
+    let test = std::thread::Builder::new().stack_size(64 << 20).spawn(|| {
+        assert_eq!(type_60_deep("", false), "{unknown}");
+        assert_eq!(type_60_deep("", true), "u8");
+        assert_eq!(type_60_deep(r#"#![recursion_limit = "30"]"#, true), "{unknown}");
+    });
+    test.unwrap().join().unwrap();
 }

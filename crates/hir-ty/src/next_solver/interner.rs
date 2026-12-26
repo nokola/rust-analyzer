@@ -66,6 +66,7 @@ use super::{
     abi::Safety,
     fold::{BoundVarReplacer, BoundVarReplacerDelegate, FnMutDelegate},
     generics::{Generics, generics},
+    recursion_limit::recursion_limit,
     region::{BoundRegion, BoundRegionKind, EarlyParamRegion, Region},
     util::sizedness_constraint_for_ty,
 };
@@ -1236,7 +1237,7 @@ impl<'db> Interner for DbInterner<'db> {
     }
 
     fn recursion_limit(self) -> usize {
-        50
+        recursion_limit(self.db, self.krate)
     }
 
     fn is_type_const(self, _def_id: Self::DefId) -> bool {
