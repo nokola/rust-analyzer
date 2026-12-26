@@ -1,10 +1,10 @@
 # rust-analyzer's crates, for Rinko
 
-[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has seventeen changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
+[Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) runs a Rust project as you save it, and reads it with [rust-analyzer](https://github.com/rust-lang/rust-analyzer)'s crates. [This fork](https://github.com/nokola/rust-analyzer) of rust-analyzer has the changes that Rinko needs, and publishes the crates that have them. It is not from rust-analyzer's team: please report what is wrong with these crates [here](https://github.com/nokola/storvald/issues).
 
 ## What is different
 
-One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (10), three in `hir-expand` (11, 16 and 17), and the others in `hir-ty`:
+One commit for each, with a test. Those about names, modules and macros are in `hir-def` (8, 9, 19, 22 and 25 to 30), one is in `mbe` (10), three are in `hir-expand` (11, 16 and 17), one is in `hir-analysis` (21), and the others are in `hir-ty`:
 
 1. **A query uses only solver answers it asked for itself.** Else it isn't made again when an edit changes an answer that another query asked for.
 2. **A specialized `impl` has the associated types of the `impl` it specializes.** Without it `iter().flatten()` has no item type.
@@ -23,11 +23,26 @@ One commit for each, with a test. Two are in `hir-def` (8 and 9), one in `mbe` (
 15. **`-a` and `!a` do not need the type of `a` yet**, as since Rust 1.101: `let b = -a; let c: i32 = a;`.
 16. **A negative number that a procedural macro makes** is read as `-1`, not as 0. The macros of `time` make such ones: `offset!(-1)`.
 17. **A function with `#[rustdoc_skip_body]` is there**: `std::os::unix::fs::symlink()` has that attribute since Rust 1.101.
+18. **Types that hold each other twice come to an end**: `x = (y, y); y = (x, x);`. Without a limit on their size rust-analyzer works at them until the memory is full, and so does rustc.
+19. **Macros that call themselves twice come to an end**: `($t:tt) => { twice!($t); twice!($t); }`. With the recursion limit alone there are 2^128 calls.
+20. **So does an `impl Trait` that holds itself**: `fn deep() -> impl Copy { (deep(), deep(), deep(), deep()) }`.
+21. **An associated type without end does not panic** when we ask whether it needs a drop.
+22. **Macros that call themselves twice by a path** (`$crate::twice!`) **come to an end** too: at 16,384 macros from one call.
+23. **The trait solver goes as deep as rustc** in a program that calls `set_recursion_limit_of_crates()`: to the crate's `#![recursion_limit]`, or 128. Without it the limit is 50: an iterator with 25 calls of `chain()` has no type, and `Queue` of `wgpu` is not known to be `Sync`.
+24. **`TypeId::of()` works in constants**: an array can be as long as a list of `TypeId`s.
+25. **An `impl` in a constant with a name is found**: `const _IMPL_FOO: () = { impl Foo for Bar {} };`, as older derive macros write it. rust-analyzer looks only into `const _`.
+26. **`$crate::std` is there in edition 2015**, as rustc has `extern crate std;` in the root of such a crate. `winapi`'s macros name it so.
+27. **`'a'...'z'` and `-1.0` are patterns** too.
+28. **A tuple struct whose fields are visible in different modules has a constructor.**
+29. **A module's own item hides the one of a glob for others too.** After `pub use std::sync::*; pub struct Condvar;` a `use` of the module by a glob gave the `Condvar` of `std`.
+30. **`#[cfg(...)]` counts at a macro call in a block**: `#[cfg(windows)] items!();`.
+31. **`include_bytes!()` has the length of its file** in a program that calls `read_included_files()`, and constants can read it. Without it the type is `&[u8; _]`: `static A: &Aligned<[u8]> = &Aligned(*include_bytes!("a.bin"));` has no layout.
+32. **`body_diagnostics()` tells what is wrong in one function**, constant or static. `semantic_diagnostics()` asks for the types of every body in the file.
 
 ## Use it
 
 ```toml
-hir-ty = { package = "rinko-rust-analyzer-hir-ty", version = "=0.373.2" }
+hir-ty = { package = "rinko-rust-analyzer-hir-ty", version = "=0.373.3" }
 base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 ```
 
@@ -45,7 +60,7 @@ base-db = { package = "ra_ap_base_db", version = "=0.0.373" }
 | `rinko-rust-analyzer-ide-diagnostics` | `ra_ap_ide_diagnostics` |
 | `rinko-rust-analyzer-load-cargo` | `ra_ap_load-cargo` |
 
-- `0.373.2` is made from `ra_ap_*` 0.0.373. Take all eleven in one version, and rust-analyzer's own crates for the rest, in exactly the version they are made from.
+- `0.373.3` is made from `ra_ap_*` 0.0.373. Take all eleven in one version, and rust-analyzer's own crates for the rest, in exactly the version they are made from.
 - The libraries keep their names: the one of `rinko-rust-analyzer-hir-ty` is `ra_ap_hir_ty`.
 
 ## Work on the fork
@@ -74,7 +89,7 @@ The same rule holds for it: the workflow says so and stops. With the branch on G
 
 ### Publish a new version
 
-1. Raise the last number: `python3 rinko/names.py 0.373.3`, then `cargo update --workspace`.
+1. Raise the last number: `python3 rinko/names.py 0.373.4`, then `cargo update --workspace`.
 2. Push. The workflow `publish-rinko` builds the crates, then waits for a person to press **Review deployments** on the run's page.
 3. In Storvald: raise the version in `crates/rinko/Cargo.toml`.
 
@@ -88,7 +103,7 @@ git switch -c rinko-0.380 <the new tag>
 git cherry-pick 2026-12-21..rinko-0.373
 ```
 
-- A clash in one of the seventeen changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
+- A clash in one of the changes: read what rust-analyzer did there. When it has the change by now, `git cherry-pick --skip`.
 - A clash in a `Cargo.toml` or in `Cargo.lock`: take rust-analyzer's file (`git checkout --ours <file>`), then run the two commands below again.
 
 ```sh
@@ -97,7 +112,7 @@ cargo update --workspace
 cargo test -p rinko-rust-analyzer-hir-ide -p rinko-rust-analyzer-hir-def -p rinko-rust-analyzer-hir-expand -p rinko-rust-analyzer-mbe
 ```
 
-Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name`, `RINKO_ONLY=type_fragments`, `RINKO_ONLY=since_1_101` and `RINKO_ONLY=of_one_system`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
+Then the tests of Rinko that need each change, in Storvald (**Try it in Storvald**): `RINKO_ONLY=edits`, `RINKO_ONLY=everyday`, `RINKO_ONLY=constants_among_arguments`, `RINKO_ONLY=read_as_rustc`, `RINKO_ONLY=left_out_by_cfg`, `RINKO_ONLY=macros_of_one_name`, `RINKO_ONLY=type_fragments`, `RINKO_ONLY=since_1_101`, `RINKO_ONLY=names_and_macros`, `RINKO_ONLY=before_2018`, `RINKO_ONLY=included_files`, `RINKO_ONLY=nested_types` and `RINKO_ONLY=of_one_system`, each with `cargo test -p rinko --test same_as_rustc`. Storvald's `CONTRIBUTING.md` says how to list what rust-analyzer reads wrong in crates that rustc compiled (**How do I check a new rust-analyzer or a new Rust in Rinko?**).
 
 Write the new version here and in **Use it**, push the branch, and make it the default one.
 

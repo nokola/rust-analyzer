@@ -1,6 +1,6 @@
 [package]
 name = "rinko-rust-analyzer-test-fixture"
-version = "0.373.2"
+version = "0.373.3"
 rust-version.workspace = true
 description = "Test fixtures for rust-analyzer. Of a fork for Rinko, not from rust-analyzer's team."
 

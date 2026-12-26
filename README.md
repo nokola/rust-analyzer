@@ -1,4 +1,4 @@
-> **This is a fork, not from rust-analyzer's team.** It has seventeen changes that
+> **This is a fork, not from rust-analyzer's team.** It has the changes that
 > [Rinko](https://github.com/nokola/storvald/tree/main/crates/rinko) needs, and
 > publishes eleven crates that have them, `rinko-rust-analyzer-*`.
 > [RINKO.md](./RINKO.md) says which changes, how to use the crates and how to

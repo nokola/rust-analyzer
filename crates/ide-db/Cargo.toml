@@ -1,6 +1,6 @@
 [package]
 name = "rinko-rust-analyzer-ide-db"
-version = "0.373.2"
+version = "0.373.3"
 repository = "https://github.com/nokola/rust-analyzer"
 readme = "../../RINKO.md"
 description = "Core data structure representing IDE state for rust-analyzer. Of a fork for Rinko, not from rust-analyzer's team."

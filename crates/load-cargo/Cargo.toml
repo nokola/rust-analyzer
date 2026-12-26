@@ -1,6 +1,6 @@
 [package]
 name = "rinko-rust-analyzer-load-cargo"
-version = "0.373.2"
+version = "0.373.3"
 repository = "https://github.com/nokola/rust-analyzer"
 readme = "../../RINKO.md"
 description = "Loads a Cargo project into a static instance of rust-analyzer for analysis. Of a fork for Rinko, not from rust-analyzer's team."
